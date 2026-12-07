@@ -56,7 +56,6 @@ function yayinBilgileri() {
   const hiz = [anlik.length ? `${birlestir(anlik)}'te anında` : null, yavas.length ? `${birlestir(yavas)}'da birkaç dakika içinde` : null];
   return {
     '{{YAYIN_ETIKET}}': platformlar.map((p) => p.ad).join(' · '),
-    '{{YAYIN_LISTE}}': birlestir(platformlar.map((p) => p.ad)),
     '{{YAYIN_HIZ}}': hiz.filter(Boolean).join(', '),
   };
 }
@@ -83,7 +82,8 @@ function sayfaUret() {
 // İlk istekte üretilir: komut sayısı için komut dosyaları yüklenir, onlar da (ör. /yayin → yayin/index.js →
 // bu dosya) yükleme sırasında bu dosyaya döner; açılışta üretilseydi döngü yarım modül verirdi.
 let SAYFA = null;
-const FILM_BETIGI = fs.readFileSync(path.join(__dirname, 'site', 'film.js'), 'utf8');
+// Sayfanın kendi betikleri (CSP satır içi betiğe izin vermez; ikisi de 'self' olarak buradan verilir)
+const BETIKLER = new Map(['film.js', 'sahne.js'].map((ad) => [`/${ad}`, fs.readFileSync(path.join(__dirname, 'site', ad), 'utf8')]));
 
 const BASLIKLAR = {
   'Content-Type': 'text/html; charset=utf-8',
@@ -104,10 +104,10 @@ const BASLIKLAR = {
 // yol: sondaki / işareti atılmış adres yolu ("" ana sayfadır)
 function sun(istek, yanit, yol) {
   const okuma = istek.method === 'GET' || istek.method === 'HEAD';
-  if (okuma && yol === '/film.js') {
+  if (okuma && BETIKLER.has(yol)) {
     yanit
       .writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' })
-      .end(istek.method === 'HEAD' ? undefined : FILM_BETIGI);
+      .end(istek.method === 'HEAD' ? undefined : BETIKLER.get(yol));
     return;
   }
   if (!okuma || (yol !== '' && yol !== '/index.html')) {
