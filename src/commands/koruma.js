@@ -301,5 +301,5 @@ function ayarKarti(sunucuId) {
         value: ayar.kelimeler.length ? `||${ayar.kelimeler.join(', ').slice(0, 1000)}||` : 'Yok',
       },
     )
-    .setFooter({ text: 'Mesajları Yönet yetkisi olanlar ve botlar muaftır.' });
+    .setFooter({ text: 'Mesajları Yönet yetkisi olanlar ve botlar muaftır · Kapatmak için: durum:Kapalı · Listeden çıkarmak için: islem:Çıkar' });
 }

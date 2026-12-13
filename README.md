@@ -86,7 +86,7 @@ diliyle gösterilir.
 | `/sustur` | Üyeyi belirli dakika susturur (0 = kaldır) | Üyelere Zaman Aşımı Uygula |
 | `/temizle` | Kanaldaki son 1-100 mesajı siler | Mesajları Yönet |
 | `/uyari` | Üyeye kalıcı uyarı verir; uyarı sayısına göre otomatik susturma, atma ya da yasaklama | Üyelere Zaman Aşımı Uygula (kural değiştirmek için Sunucuyu Yönet) |
-| `/ayarla` | Günlük kanalı ve kategorileri, hoş geldin kanalı, mesajı ve oto rol, kanal özetleri (`sifirla` ile kaldırılır). `goster`: bütün özelliklerin durumu ve botun eksik izinleri | Sunucuyu Yönet |
+| `/ayarla` | Günlük kanalı ve kategorileri, hoş geldin kanalı, mesajı ve oto rol, kanal özetleri (bir ayar, alt komutunun `kaldir` seçeneğiyle kaldırılır). `goster`: bütün özelliklerin durumu ve botun eksik izinleri | Sunucuyu Yönet |
 | `/koruma` | Otomatik spam koruması, ağır küfür filtresi, zararlı bağlantı ve dolandırıcılık görseli denetimi | Sunucuyu Yönet |
 | `/cekilis` | Düğmeyle katılınan çekiliş başlatır, erken bitirir, yeniden çeker ya da iptal eder | Sunucuyu Yönet |
 | `/rolmenu` | Üyelerin düğmeyle rol alıp bırakabildiği bir menü mesajı kurar (en fazla 10 rol) | Rolleri Yönet |
@@ -126,14 +126,20 @@ yazamadığın bir kanala bot üzerinden mesaj attıramazsın.
 - `/ban` ve `/sustur` cevabı işlemin nasıl geri alınacağını da yazar.
 - Sebebe yazılan etiketler kimseye bildirim göndermez.
 
-**Ayar alt komutları:** `/oyun ayar`, `/yayin ayar`, `/haber ayar`, `/instagram ayar`, `/seviye ayar`, `/ayarla gunluk` ve
-`/ayarla hosgeldin` seçeneksiz yazılırsa mevcut ayarları gösterir; seçenek verilirse yalnızca verilenler değişir, gerisi
-olduğu gibi (ya da varsayılan) kalır. Bir ayarı kaldırmak için `kaldir` seçeneği kullanılır.
+**Ayar alt komutları:** `/oyun ayar`, `/oyun bedava`, `/oyun indirim`, `/yayin ayar`, `/haber ayar`, `/instagram ayar`,
+`/seviye ayar`, `/ayarla gunluk` ve `/ayarla hosgeldin` seçeneksiz yazılırsa mevcut ayarları gösterir; seçenek verilirse
+yalnızca verilenler değişir, gerisi olduğu gibi (ya da varsayılan) kalır. Hiçbiri 5'ten fazla seçenek almaz; `/yardim`
+panelinde her biri tek bir formla açılır.
+
+**Kaldırma:** Bütün komutlarda aynı kural geçerli. Bir ayarı kaldırmak için o ayarın alt komutundaki `kaldir`
+seçeneği kullanılır (ör. `/ayarla gunluk kaldir:Log kanalı`, `/seviye odul seviye:10 kaldir:Bu seviyenin ödülünü kaldır`,
+`/uyari kural esik:3 kaldir:Bu eşikteki kuralı kaldır`). Listeden bir şey çıkarmak için `cikar` kullanılır
+(`/haber cikar`, `/yayin cikar`, `/koruma kelime islem:Çıkar`). Bir seçeneği boş bırakmak hiçbir ayarı kaldırmaz.
 
 **Hoş geldin mesajı:** `/ayarla hosgeldin mesaj:` metni değiştirir; `{uye}`, `{sunucu}` ve `{sayi}` yazdığın yere yeni
 üye, sunucunun adı ve üye sayısı gelir. Mesaj yalnızca yeni üyeyi etiketler; metindeki `@everyone` ve rol etiketleri
 bildirim göndermez. `test:True` kanala deneme mesajı gönderir. Varsayılan metne dönmek için
-`/ayarla sifirla ayar:Özel hoş geldin mesajı`.
+`/ayarla hosgeldin kaldir:Özel mesaj`.
 
 **Genel bakış:** `/ayarla goster` hangi özelliğin açık olduğunu, kapalı olanın nasıl açılacağını, botun eksik
 izinlerini ve bot genelindeki durumu (mesaj içeriği okunuyor mu, yapay zekâ kurulu mu) tek kartta gösterir.
@@ -277,7 +283,7 @@ tutmaz, hangi rollerin menüde olduğunu mesajın düğmelerinden okur.
 | `/seviye goster` | Seviyeni (ya da başka bir üyenin seviyesini), sırasını ve sonraki seviyeye kalan XP'yi gösterir |
 | `/seviye siralama` | En yüksek seviyedeki 10 üyeyi gösterir |
 | `/seviye ayar` | Ayarları gösterir; sistemi açar, kapatır, seviye duyurularının yapılacağı kanalı seçer |
-| `/seviye odul` | Bir seviyeye ulaşanlara verilecek rolü belirler (en fazla 10 ödül); rol boş bırakılırsa o seviyenin ödülünü kaldırır |
+| `/seviye odul` | Bir seviyeye ulaşanlara verilecek rolü belirler (en fazla 10 ödül); `kaldir:Bu seviyenin ödülünü kaldır` o seviyenin ödülünü kaldırır |
 | `/seviye sifirla` | Bir üyenin XP'sini sıfırlar (önce onay ister) |
 
 - Üye her mesajda 15-25 XP kazanır, ama dakikada en fazla bir kez; art arda yazmak XP kazandırmaz. Botlar ve
@@ -317,7 +323,7 @@ Moderatörlerin verdiği uyarılar kalıcı olarak saklanır; bot yeniden başla
 | `/uyari ver` | Üyeye sebebiyle birlikte uyarı verir; üyeye özel mesajla da bildirilir |
 | `/uyari liste` | Üyenin uyarılarını numaralarıyla gösterir (yalnızca komutu kullanan görür) |
 | `/uyari sil` | Tek bir uyarıyı (`numara`) ya da bütün uyarıları (`hepsi:True`, önce onay ister) siler |
-| `/uyari kural` | Seçeneksiz kuralları gösterir. `esik` ve `islem` ile uyarı sayısı bir eşiğe gelince uygulanacak işlemi belirler: susturma, atma ya da yasaklama; `islem:Kuralı kaldır` kuralı siler (değiştirmek Sunucuyu Yönet ister) |
+| `/uyari kural` | Seçeneksiz kuralları gösterir. `esik` ve `islem` ile uyarı sayısı bir eşiğe gelince uygulanacak işlemi belirler: susturma, atma ya da yasaklama; `esik` ile `kaldir:Bu eşikteki kuralı kaldır` kuralı siler (değiştirmek Sunucuyu Yönet ister) |
 
 - Kural, üyenin uyarı sayısı **tam** eşiğe geldiğinde bir kez uygulanır (ör. 3. uyarıda 1 gün susturma, 5. uyarıda
   atma). En fazla 5 kural olabilir; eşik en fazla 20'dir. Bir üyenin en fazla 50 uyarısı saklanır.
@@ -424,7 +430,8 @@ Seçilen yayıncılar yayına geçince bot seçilen kanala haber verir. Yalnızc
 |---|---|
 | `/yayin ekle` | Platform ve kanal adı (ya da adresi) ile yayıncı ekler; isteğe bağlı olarak o yayıncıya özel etiket rolü |
 | `/yayin cikar` | Yayıncıyı çıkarır (yazarken takip edilenler önerilir) |
-| `/yayin ayar` | Seçeneksiz: takip edilenler ve ayarlar. `kanal`, `rol` (genel ya da `yayinci` ile o yayıncının), `kaldir`, `test:True` (örnek bildirim) |
+| `/yayin ayar` | Seçeneksiz: takip edilenler ve ayarlar. `kanal`, genel `rol`, `kaldir`, `test:True` (örnek bildirim) |
+| `/yayin rol` | Bir yayıncıya genel rol yerine kendi rolünü verir; `kaldir:Kendi rolünü kaldır` genel role döndürür |
 
 | Platform | Hız | Gereken |
 |---|---|---|
@@ -439,10 +446,10 @@ takip etmek istedikleri yayıncıların rolünü alabilir. Kanal seçilmeden ilk
 
 ### Haber bildirimleri
 
-`/haber` ile haber sitelerinin yeni haberleri bir kanala duyurulur (`ekle`, `cikar`, `ayar`). Sitelerin
+`/haber` ile haber sitelerinin yeni haberleri bir kanala duyurulur (`ekle`, `cikar`, `ayar`, `rol`). Sitelerin
 kendi RSS/Atom beslemeleri okunur; anahtar ya da hesap gerekmez.
 
-- **Konuya göre etiket:** her kaynağın kendi rolü olabilir (`/haber ekle adres: rol:` ya da `/haber ayar kaynak: rol:`).
+- **Konuya göre etiket:** her kaynağın kendi rolü olabilir (`/haber ekle adres: rol:` ya da `/haber rol kaynak: rol:`).
   Örneğin oyun sitelerine `@Oyun Haberleri`, teknoloji sitelerine `@Teknoloji Haberleri` verilir; üyeler bu rolleri rol
   menüsünden alır ve yalnızca ilgilendikleri haberlerde etiketlenir. Kendi rolü olmayan kaynak genel haber rolünü kullanır.
 
@@ -454,7 +461,7 @@ kendi RSS/Atom beslemeleri okunur; anahtar ya da hesap gerekmez.
 
 ### Instagram gönderi bildirimleri
 
-`/instagram` ile seçilen hesapların yeni gönderileri bir kanala duyurulur (`ekle`, `cikar`, `ayar`); her hesabın kendi etiket rolü olabilir.
+`/instagram` ile seçilen hesapların yeni gönderileri bir kanala duyurulur (`ekle`, `cikar`, `ayar`, `rol`); her hesabın kendi etiket rolü olabilir (`/instagram rol`).
 Sunucu başına 20 hesap. Instagram'ın resmi Business Discovery servisi kullanılır:
 
 - Yalnızca **profesyonel** (işletme / içerik üreticisi) ve herkese açık hesaplar takip edilebilir.
@@ -484,14 +491,14 @@ Bot 15 dakikada bir bedava oyunları ve mağaza indirimlerini kontrol eder:
 
 | Komut | Ne yapar |
 |---|---|
-| `/oyun ayar` | Seçeneksiz ayarları gösterir; seçenek verilirse yalnızca onları değiştirir (aşağıda) |
+| `/oyun ayar` | Kanal, rol ve @everyone. Seçeneksiz bütün ayarları gösterir; seçenek verilirse yalnızca onları değiştirir (aşağıda) |
+| `/oyun bedava` | Bedava oyunları açar/kapatır (`durum`); `magaza` ile mağaza seçer (varsayılan: açık; Steam, Epic ve GOG) |
+| `/oyun indirim` | İndirimleri açar/kapatır (`durum`); `magaza` ve `en-az-yuzde` (varsayılan: açık; Steam, Epic ve GOG; %50) |
 | `/oyun simdi` | Şu an yayında olan fırsatları hemen gönderir (sunucu başına 5 dakikada bir) |
 
 | `/oyun ayar` seçeneği | Ne yapar |
 |---|---|
 | `kanal` | Kanalı seçer ve bildirimleri başlatır |
-| `bedava`, `bedava-magaza` | Bedava oyunları açar/kapatır; mağaza seçer (varsayılan: açık; Steam, Epic ve GOG) |
-| `indirim`, `indirim-magaza`, `en-az-yuzde` | İndirimleri açar/kapatır; mağaza ve en az indirim oranı (varsayılan: açık; Steam, Epic ve GOG; %50) |
 | `rol` | Fırsat geldiğinde etiketlenecek rol |
 | `everyone` | Önemli fırsatlarda @everyone atılsın mı (en fazla 6 saatte bir; arada gelenlerde rol etiketlenir). Botta ve açan kişide **@everyone, @here ve Tüm Rollerden Bahset** izni olmalı |
 | `kaldir` | Rol etiketlemesini kaldırır ya da bildirimleri kapatır |
@@ -938,7 +945,7 @@ src/
   gorsel.js           Dolandırıcılık görseli denetimi
   sablonlar.js        /sunucukur şablonları: roller, kategoriler, kanallar, izinler, varsayılan ayarlar
   topluluk.js         /sunucukur kurulumu, üyelik onayı, ilgi ve bildirim rolleri, destek talepleri
-  bildirim-ayar.js    /oyun, /yayin, /haber, /instagram ayar alt komutlarının ortak kanal ve rol denetimi
+  bildirim-ayar.js    /oyun, /yayin, /haber, /instagram ayar alt komutlarının ortak kanal, rol ve kaldir seçenekleri
   kilit.js            Acil durum kilidi
   haber.js            Haber bildirimleri; haber-ayristir.js ayrı iş parçacığında çalışır
   instagram.js        Instagram gönderi bildirimleri

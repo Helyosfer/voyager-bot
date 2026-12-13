@@ -383,7 +383,31 @@ test('/ayarla gunluk kategori: tek kategori ya da hepsi açılıp kapanır; gün
   assert.ok(Object.keys(gunluk.KATEGORILER).every((k) => gunluk.kategoriAcik(ayar('ayar-2'), k)));
 });
 
-test('/ayarla sifirla: seçilen ayar kaldırılır, diğerleri kalır', async () => {
+test('/ayarla gunluk ve hosgeldin kaldir: seçilen ayar kaldırılır, diğerleri kalır; aynı ayar hem verilip hem kaldırılamaz', async () => {
+  const sunucu = 'ayar-kaldir';
+  for (const [anahtar, deger] of [['logKanali', 'l'], ['hosgeldinKanali', 'h'], ['otoRol', 'r'], ['hosgeldinMesaji', 'Selam {uye}']]) depo.ayarKaydet(sunucu, anahtar, deger);
+  const ayarla = (alt, secenekler) => calistir('ayarla', { sunucu, alt, secenekler, izinler: [P.ManageGuild, P.ManageRoles] });
+
+  assert.match((await ayarla('gunluk', { kanal: sahteKanal('l2'), kaldir: 'kanal' })).content, /^❌ Aynı anda/);
+  assert.match((await ayarla('hosgeldin', { mesaj: 'Yeni', kaldir: 'mesaj' })).content, /^❌ Özel hoş geldin mesajı için aynı anda/);
+  assert.equal(ayar(sunucu).hosgeldinMesaji, 'Selam {uye}');
+
+  const log = await ayarla('gunluk', { kaldir: 'kanal' });
+  assert.equal(log.content, '✅ Log kanalı ayarı kaldırıldı. Olaylar artık hiçbir kanala yazılmıyor.');
+  assert.equal(kartAlani(log, 'Log kanalı'), 'Ayarlanmadı', 'cevapta güncel ayarlar');
+  assert.match(log.embeds[0].data.footer.text, /Kaldırmak için: kaldir seçeneği/);
+  assert.equal((await ayarla('hosgeldin', { kaldir: 'oto-rol' })).content, '✅ Oto rol ayarı kaldırıldı. Yeni üyelere artık rol verilmeyecek.');
+  assert.equal((await ayarla('hosgeldin', { kaldir: 'mesaj' })).content, '✅ Özel hoş geldin mesajı ayarı kaldırıldı. Varsayılan mesaj kullanılacak.');
+  assert.deepEqual([ayar(sunucu).logKanali, ayar(sunucu).otoRol, ayar(sunucu).hosgeldinMesaji, ayar(sunucu).hosgeldinKanali], [null, null, null, 'h']);
+
+  // Kanal kaldırılırken deneme gönderilemez
+  assert.match((await ayarla('hosgeldin', { kaldir: 'kanal', test: true })).content, /^❌ Deneme mesajı için önce/);
+  assert.equal(ayar(sunucu).hosgeldinKanali, 'h');
+  assert.equal((await ayarla('hosgeldin', { kaldir: 'kanal' })).content, '✅ Hoş geldin kanalı ayarı kaldırıldı. Yeni üyelere hoş geldin mesajı atılmayacak.');
+  assert.equal(ayar(sunucu).hosgeldinKanali, null);
+});
+
+test('/ayarla sifirla (eski biçim): komutlar yeniden yüklenene kadar seçilen ayar kaldırılır, diğerleri kalır', async () => {
   for (const [anahtar, deger] of [['logKanali', 'l'], ['hosgeldinKanali', 'h'], ['otoRol', 'r']]) depo.ayarKaydet('ayar-3', anahtar, deger);
   for (const [secim, anahtar, ad] of [['log-kanali', 'logKanali', 'Log kanalı'], ['hosgeldin-kanali', 'hosgeldinKanali', 'Hoş geldin kanalı'], ['oto-rol', 'otoRol', 'Oto rol']]) {
     const cevap = await calistir('ayarla', { sunucu: 'ayar-3', alt: 'sifirla', secenekler: { ayar: secim } });
@@ -663,12 +687,19 @@ test('bildirim komutları: rolü yalnızca etiketleyebilen seçer; @everyone se�
   }
 });
 
-test('/oyun ayar: yalnızca verilen seçenekler değişir, gerisi varsayılan kalır', async () => {
-  const oyunAyar = async (secenekler) => (await calistir('oyun', { sunucu: 'oyun-1', alt: 'ayar', secenekler })).content;
-  assert.equal(await oyunAyar({ bedava: 'acik', 'bedava-magaza': 'epic' }), '✅ Bedava oyun bildirimleri açık. Mağaza: Epic Games.');
+test('/oyun ayar, bedava ve indirim: yalnızca verilen seçenekler değişir, gerisi varsayılan kalır', async () => {
+  const oyun = async (alt, secenekler) => (await calistir('oyun', { sunucu: 'oyun-1', alt, secenekler })).content;
+  const oyunAyar = (secenekler) => oyun('ayar', secenekler);
+  assert.equal(await oyun('bedava', { durum: 'acik', magaza: 'epic' }), '✅ Bedava oyun bildirimleri açık. Mağaza: Epic Games.');
   // Mağaza seçilmezse önceki seçim kalır
+  assert.equal(await oyun('bedava', { durum: 'kapali' }), '✅ Bedava oyun bildirimleri kapalı.');
+  assert.equal(await oyun('indirim', { magaza: 'gog', 'en-az-yuzde': 75 }), '✅ İndirim bildirimleri açık. Mağaza: GOG. En az indirim: %75.');
+  // Seçeneksiz: yalnızca kart
+  const bos = await calistir('oyun', { sunucu: 'oyun-1', alt: 'indirim' });
+  assert.equal(bos.content, undefined);
+  assert.equal(bos.embeds[0].data.title, '🎮 Oyun fırsatları');
+  // Komutlar Discord'a yeniden yüklenene kadar eski biçim (/oyun ayar bedava:) de çalışır
   assert.equal(await oyunAyar({ bedava: 'kapali' }), '✅ Bedava oyun bildirimleri kapalı.');
-  assert.equal(await oyunAyar({ 'indirim-magaza': 'gog', 'en-az-yuzde': 75 }), '✅ İndirim bildirimleri açık. Mağaza: GOG. En az indirim: %75.');
   assert.deepEqual(
     (({ bedava, magaza, indirim, indirimMagaza, yuzde, everyone }) => ({ bedava, magaza, indirim, indirimMagaza, yuzde, everyone }))(firsatlar.ayarCoz(ayar('oyun-1'))),
     { bedava: false, magaza: 'epic', indirim: true, indirimMagaza: 'gog', yuzde: 75, everyone: false },
@@ -799,7 +830,7 @@ test('/yayin: yayıncı başına rol; ekle ile verilir, ayar ile değişir; ayn�
   hepsi[sunucu].push({ platform: 'twitch', id: 't1', giris: 'ornek', ad: 'Örnek' });
   depo.yaz('yayincilar', hepsi);
 
-  const rolVer = async (secenekler) => (await calistir('yayin', { sunucu, alt: 'ayar', secenekler })).content;
+  const rolVer = async (secenekler) => (await calistir('yayin', { sunucu, alt: 'rol', secenekler })).content;
   assert.match(await rolVer({ yayinci: 'ornek', rol: rol('r', { mentionable: true }) }), /birden fazla platformda var/);
   assert.equal(await rolVer({ yayinci: 'ornek', platform: 'twitch', rol: rol('twitch-hayran', { mentionable: true }) }), '✅ **Örnek** (Twitch) yayına geçince <@&twitch-hayran> etiketlenecek.');
   // Öneriden gelen "platform:kimlik" değeri tek kaydı bulur
@@ -807,6 +838,11 @@ test('/yayin: yayıncı başına rol; ekle ile verilir, ayar ile değişir; ayn�
   assert.deepEqual(yayin.liste(sunucu).map((y) => y.rol), [undefined, 'twitch-hayran']);
   assert.match(await rolVer({ yayinci: 'kick:k1', kanal: sahteKanal('x') }), /yalnızca o yayıncının rolü/);
   assert.match(await rolVer({ yayinci: 'yok' , rol: rol('r', { mentionable: true }) }), /Listede böyle bir yayıncı yok/);
+  assert.match(await rolVer({ yayinci: 'kick:k1' }), /`kaldir:Kendi rolünü kaldır`/);
+  // Komutlar Discord'a yeniden yüklenene kadar eski biçim (/yayin ayar yayinci:) de çalışır
+  const eski = await calistir('yayin', { sunucu, alt: 'ayar', secenekler: { yayinci: 'kick:k1', rol: rol('kick-yeni', { mentionable: true }) } });
+  assert.match(eski.content, /^✅ \*\*Örnek\*\* \(Kick\) yayına geçince <@&kick-yeni>/);
+  await rolVer({ yayinci: 'kick:k1', kaldir: 'rol' });
 
   // Kart: kendi rolü olan yayıncı oklu gösterilir
   const kart = (await calistir('yayin', { sunucu, alt: 'ayar' })).embeds[0].data;
@@ -854,7 +890,7 @@ test('/yayin ayar test: deneme bildirimi kimseyi etiketlemez; uzun liste kısalt
   assert.ok(twitch.value.length <= 1024, `${twitch.value.length} karakter`);
   assert.match(twitch.value, / · \+\d+ daha$/);
   assert.match(twitch.value, /\[\\\*Yayıncı 0\\\*\]\(https:\/\/www\.twitch\.tv\/yayinci_0\)/);
-  assert.equal(kart.footer.text, '51 yayıncı takip ediliyor · Değiştirmek için: /yayin ayar');
+  assert.equal(kart.footer.text, '51 yayıncı takip ediliyor · Değiştirmek için: /yayin ayar · /yayin rol · Kaldırmak için: kaldir seçeneği');
   const youtube = kart.fields.find((a) => a.name.includes('YouTube'));
   assert.equal(youtube.value, '⚠️ Bağlantı kurulmamış\n[x]\\(https://kotu.example) [y](https://www.youtube.com/channel/UC1)');
 });
@@ -932,7 +968,7 @@ test('/haber: kaynak başına rol; ekle ile verilir, ayar ile değişir, kartta 
   }
   assert.deepEqual(haber.liste(sunucu).map((k) => k.rol), ['oyun-haber', undefined]);
 
-  const ayarla = async (secenekler) => (await calistir('haber', { sunucu, alt: 'ayar', secenekler })).content;
+  const ayarla = async (secenekler) => (await calistir('haber', { sunucu, alt: 'rol', secenekler })).content;
   assert.equal(await ayarla({ kaynak: 'tekno', rol: rol('tekno-haber', { mentionable: true }) }), '✅ **tekno.test** haberlerinde <@&tekno-haber> etiketlenecek.');
   assert.match(await ayarla({ kaynak: 'tekno' }), /^❌ Kaynağa ne yapılacağını seç/);
   assert.match(await ayarla({ kaynak: 'tekno', kanal: sahteKanal('x') }), /yalnızca o kaynağın rolü/);
@@ -1006,7 +1042,7 @@ test('/haber cikar ve ayar: sıra numarası ya da adla çıkarılır; kart sın�
   assert.equal(await cikar('3'), '✅ **Spor** takipten çıkarıldı.');
   assert.equal(await cikar('GÜNDEM'), '✅ **Teknoloji \\*Gündem\\*** takipten çıkarıldı.');
   assert.deepEqual(haber.liste('haber-4').map((k) => k.ad), ['Örnek Haber']);
-  assert.equal((await kart()).footer.text, 'Kaynaklar 10 dakikada bir kontrol edilir · Değiştirmek için: /haber ayar');
+  assert.equal((await kart()).footer.text, 'Kaynaklar 10 dakikada bir kontrol edilir · Değiştirmek için: /haber ayar · /haber rol · Kaldırmak için: kaldir seçeneği');
 });
 
 test('/instagram: bağlantı kurulmamışsa komut yüklenmez, ekleme reddedilir, kart uyarır', async () => {
@@ -1048,7 +1084,7 @@ test('/instagram: hesap başına rol, çıkarma ve deneme bildirimi', async () =
   const kart = (await calistir('instagram', { sunucu, alt: 'ayar' })).embeds[0].data;
   assert.equal(kart.fields[0].value, '[Örnek Hesap](https://www.instagram.com/ornek/) → <@&takipci> · [x]\\(https://kotu.example) [y](https://www.instagram.com/tuzak/)');
 
-  const ayarla = async (secenekler, kanallar) => (await calistir('instagram', { sunucu, alt: 'ayar', secenekler, kanallar })).content;
+  const ayarla = async (secenekler, kanallar) => (await calistir('instagram', { sunucu, alt: 'rol', secenekler, kanallar })).content;
   assert.equal(await ayarla({ hesap: 'https://www.instagram.com/ornek/', kaldir: 'rol' }), '✅ **Örnek Hesap** (@ornek) artık genel Instagram rolünü kullanacak.');
   assert.match(await ayarla({ hesap: 'ornek', test: true }), /yalnızca o hesabın rolü/);
 
@@ -1117,11 +1153,17 @@ test('/uyari sil ve kural: tek uyarı ya da hepsi; kural seçeneksiz listelenir,
   // Kural listesi yalnızca görmek için Sunucuyu Yönet istemez
   assert.match(await uyariKomutu('kural', {}, [P.ModerateMembers]), /3 uyarı → sustur/);
   assert.match(await uyariKomutu('kural', { esik: 3, islem: 'kaldir' }, [P.ModerateMembers]), /Sunucuyu Yönet/);
-  assert.equal(await uyariKomutu('kural', { esik: 3, islem: 'kaldir' }), '✅ 3 uyarı kuralı kaldırıldı.');
+  // Kaldırmak: esik ve kaldir. islem:kaldir eski biçim (komutlar yeniden yüklenene kadar)
+  assert.match(await uyariKomutu('kural', { kaldir: 'kural' }), /`esik` seçeneğiyle seç/);
+  assert.match(await uyariKomutu('kural', { esik: 3, islem: 'at', kaldir: 'kural' }), /^❌ Aynı anda/);
+  assert.equal(await uyariKomutu('kural', { esik: 3, kaldir: 'kural' }), '✅ 3 uyarı kuralı kaldırıldı.');
+  assert.deepEqual(uyari.kurallar(sunucu), []);
+  assert.match(await uyariKomutu('kural', { esik: 4, islem: 'sustur' }), /^✅ Kural kaydedildi/);
+  assert.equal(await uyariKomutu('kural', { esik: 4, islem: 'kaldir' }), '✅ 4 uyarı kuralı kaldırıldı.');
   assert.deepEqual(uyari.kurallar(sunucu), []);
 });
 
-test('/seviye ayar ve odul: seçeneksiz ayarları gösterir; yalnızca kanal verilirse sistem açılmaz; rolsüz ödül kaldırılır', async () => {
+test('/seviye ayar ve odul: seçeneksiz ayarları gösterir; yalnızca kanal verilirse sistem açılmaz; ödül kaldir ile kaldırılır', async () => {
   const sunucu = 'seviye-ayar';
   const seviyeKomutu = (alt, secenekler) => calistir('seviye', { sunucu, alt, secenekler });
   const goster = await seviyeKomutu('ayar', {});
@@ -1133,7 +1175,18 @@ test('/seviye ayar ve odul: seçeneksiz ayarları gösterir; yalnızca kanal ver
 
   depo.ayarKaydet(sunucu, 'seviyeOdulleri', [{ seviye: 5, rolId: 'aktif' }]);
   assert.match((await seviyeKomutu('ayar', {})).embeds[0].data.description, /5\. seviye → <@&aktif>/);
-  assert.match((await seviyeKomutu('odul', { seviye: 7 })).content, /7\. seviye için bir ödül yok/);
-  assert.match((await seviyeKomutu('odul', { seviye: 5 })).content, /5\. seviye ödülü kaldırıldı/);
+  assert.match((await seviyeKomutu('odul', { seviye: 7, kaldir: 'odul' })).content, /7\. seviye için bir ödül yok/);
+  // Rolsüz gönderilen form ödülü silmez, mevcut ödülü ve nasıl kaldırılacağını söyler
+  assert.match((await seviyeKomutu('odul', { seviye: 5 })).content, /^5\. seviyenin ödülü: <@&aktif>\. .*kaldir:/);
+  assert.match((await seviyeKomutu('odul', { seviye: 7 })).content, /^❌ 7\. seviye için verilecek rolü/);
+  assert.equal(ayar(sunucu).seviyeOdulleri.length, 1);
+  assert.match((await seviyeKomutu('odul', { seviye: 5, kaldir: 'odul', rol: { id: 'x' } })).content, /^❌ Aynı anda/);
+  assert.match((await seviyeKomutu('odul', { seviye: 5, kaldir: 'odul' })).content, /5\. seviye ödülü kaldırıldı/);
   assert.deepEqual(ayar(sunucu).seviyeOdulleri, []);
+
+  // Duyuru kanalı kaldir ile kaldırılır; seviye sisteminin durumu değişmez
+  assert.match((await seviyeKomutu('ayar', { kanal: sahteKanal('k2'), kaldir: 'kanal' })).content, /^❌ Aynı anda/);
+  assert.equal(ayar(sunucu).seviyeKanali, 'seviye');
+  assert.match((await seviyeKomutu('ayar', { kaldir: 'kanal' })).content, /^✅ Duyuru kanalı ayarı kaldırıldı/);
+  assert.deepEqual([ayar(sunucu).seviyeAcik, ayar(sunucu).seviyeKanali], [true, null]);
 });

@@ -716,7 +716,7 @@ test('/yardim alt komut sayfaları: komut seçince üçüncü menü çıkar; /ya
   await secimYap(e, 'yardim-bolum', 'bildirim');
   const oyun = await secimYap(e, 'yardim-komut', 'oyun');
   assert.equal(menuler(oyun).length, 3);
-  assert.deepEqual(menuler(oyun)[2].options.map((o) => o.value), ['ayar', 'simdi']);
+  assert.deepEqual(menuler(oyun)[2].options.map((o) => o.value), ['ayar', 'bedava', 'indirim', 'simdi']);
   const ayar = await secimYap(e, 'yardim-alt', 'ayar');
   assert.equal(baslik(ayar), '/oyun ayar');
   assert.equal(menuler(ayar)[2].options.find((o) => o.default).value, 'ayar');

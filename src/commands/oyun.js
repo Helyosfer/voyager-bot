@@ -39,20 +39,16 @@ function kart(sunucuId) {
         inline: true,
       },
     )
-    .setFooter({ text: 'Değiştirmek için: /oyun ayar · Mevcut fırsatlar için: /oyun simdi' });
+    .setFooter({ text: `Değiştirmek için: /oyun ayar · bedava · indirim · ${ortak.KALDIRMA_IPUCU} · Mevcut fırsatlar: /oyun simdi` });
 }
 
-// Kanal ve rol dışındaki ayarlar. Değişiklik satırlarını döndürür.
-function firsatAyarlari(interaction) {
+// Kanal ve rol dışındaki ayarlar. secim: { bedava, bedavaMagaza, indirim, indirimMagaza, yuzde, everyone }
+// (verilmeyenler null). Değişiklik satırlarını döndürür.
+function firsatAyarlari(interaction, secim) {
   const sunucuId = interaction.guildId;
-  const secim = (ad) => interaction.options.getString(ad);
   const satirlar = [];
-  const bedava = secim('bedava');
-  const bedavaMagaza = secim('bedava-magaza');
-  const indirim = secim('indirim');
-  const indirimMagaza = secim('indirim-magaza');
-  const yuzde = interaction.options.getInteger('en-az-yuzde');
-  let everyone = secim('everyone');
+  const { bedava, bedavaMagaza, indirim, indirimMagaza, yuzde } = secim;
+  let { everyone } = secim;
   // Kendisi @everyone atamayan biri bunu bot üzerinden de açamaz (etiketEngeli'nin @everyone karşılığı)
   if (everyone === 'acik' && !interaction.memberPermissions?.has(PermissionFlagsBits.MentionEveryone)) {
     satirlar.push('❌ @everyone bildirimini açmak için senin de **@everyone, @here ve Tüm Rollerden Bahset** yetkin olmalı. Bu ayar değişmedi.');
@@ -94,6 +90,21 @@ function firsatAyarlari(interaction) {
   return satirlar;
 }
 
+// Alt komutların seçenekleri -> firsatAyarlari'nın beklediği ad. "ayar"daki eski seçenekler (bedava, indirim…),
+// komutlar Discord'a yeniden yüklenene kadar eski biçimle gelen istekler içindir.
+const SECIMLER = {
+  ayar: (o) => ({
+    everyone: o.getString('everyone'),
+    bedava: o.getString('bedava'),
+    bedavaMagaza: o.getString('bedava-magaza'),
+    indirim: o.getString('indirim'),
+    indirimMagaza: o.getString('indirim-magaza'),
+    yuzde: o.getInteger('en-az-yuzde'),
+  }),
+  bedava: (o) => ({ bedava: o.getString('durum'), bedavaMagaza: o.getString('magaza') }),
+  indirim: (o) => ({ indirim: o.getString('durum'), indirimMagaza: o.getString('magaza'), yuzde: o.getInteger('en-az-yuzde') }),
+};
+
 module.exports = {
   data: new SlashCommandBuilder()
     .setName('oyun')
@@ -101,28 +112,38 @@ module.exports = {
     .addSubcommand((s) =>
       s
         .setName('ayar')
-        .setDescription('Ayarları gösterir; seçenek verirsen yalnızca onları değiştirir (gerisi varsayılan kalır)')
+        .setDescription('Kanal, rol ve @everyone; seçeneksiz yazarsan bütün ayarları gösterir')
         .addChannelOption(ortak.kanalSecenegi('Fırsatların gönderileceği kanal (seçince bildirimler başlar)'))
         .addRoleOption(ortak.rolSecenegi('Fırsat geldiğinde etiketlenecek rol'))
-        .addStringOption(durumSecenegi('bedava', 'Bedava oyun bildirimleri (varsayılan: açık)'))
+        .addStringOption(durumSecenegi('everyone', 'Popüler oyunlardaki önemli fırsatlarda @everyone (varsayılan: kapalı)'))
+        .addStringOption(ortak.kaldirSecenegi),
+    )
+    .addSubcommand((s) =>
+      s
+        .setName('bedava')
+        .setDescription('Bedava oyun bildirimlerini açar, kapatır ya da mağazasını seçer')
+        .addStringOption(durumSecenegi('durum', 'Bedava oyun bildirimleri (varsayılan: açık)'))
         .addStringOption((o) =>
           o
-            .setName('bedava-magaza')
+            .setName('magaza')
             .setDescription('Hangi mağazalardaki bedava oyunlar? (varsayılan: Steam, Epic ve GOG)')
             .addChoices(...Object.entries(firsatlar.MAGAZALAR).map(([value, m]) => ({ name: m.ad, value }))),
-        )
-        .addStringOption(durumSecenegi('indirim', 'İndirim bildirimleri (varsayılan: açık)'))
+        ),
+    )
+    .addSubcommand((s) =>
+      s
+        .setName('indirim')
+        .setDescription('İndirim bildirimlerini açar, kapatır; mağazasını ve en az indirim oranını seçer')
+        .addStringOption(durumSecenegi('durum', 'İndirim bildirimleri (varsayılan: açık)'))
         .addStringOption((o) =>
           o
-            .setName('indirim-magaza')
+            .setName('magaza')
             .setDescription('Hangi mağazalardaki indirimler? (varsayılan: Steam, Epic ve GOG)')
             .addChoices(...Object.entries(firsatlar.INDIRIM_SECENEKLERI).map(([value, m]) => ({ name: m.ad, value }))),
         )
         .addIntegerOption((o) =>
-          o.setName('en-az-yuzde').setDescription('Bu orandan düşük indirimler gönderilmez (1-99)').setMinValue(1).setMaxValue(99),
-        )
-        .addStringOption(durumSecenegi('everyone', 'Popüler oyunlardaki önemli fırsatlarda @everyone (varsayılan: kapalı)'))
-        .addStringOption(ortak.kaldirSecenegi),
+          o.setName('en-az-yuzde').setDescription('Bu orandan düşük indirimler gönderilmez (1-99, varsayılan 50)').setMinValue(1).setMaxValue(99),
+        ),
     )
     .addSubcommand((s) => s.setName('simdi').setDescription('Ayarlara uyan güncel fırsatları hemen kanala gönderir'))
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
@@ -132,11 +153,16 @@ module.exports = {
     const sunucuId = interaction.guildId;
     const cevapla = (content) => interaction.reply({ content, flags: MessageFlags.Ephemeral });
 
-    if (interaction.options.getSubcommand() === 'ayar') {
+    const alt = interaction.options.getSubcommand();
+    if (alt === 'bedava' || alt === 'indirim') {
+      return ortak.ayarCevabi(interaction, firsatAyarlari(interaction, SECIMLER[alt](interaction.options)), kart(sunucuId));
+    }
+
+    if (alt === 'ayar') {
       const oncekiKanal = ayarlariGetir(sunucuId).oyunKanali;
       const { hata, satirlar } = ortak.kanalVeRol(interaction, ANAHTARLAR, 'Oyun fırsatları');
       if (hata) return cevapla(`❌ ${hata}`);
-      satirlar.push(...firsatAyarlari(interaction));
+      satirlar.push(...firsatAyarlari(interaction, SECIMLER.ayar(interaction.options)));
       // Kanal ilk kez seçildiyse nasıl çalıştığı anlatılır
       if (!oncekiKanal && interaction.options.getChannel('kanal')) {
         satirlar.push('ℹ️ Yalnızca bundan sonra çıkan fırsatlar bildirilir; şu an yayında olanlar için `/oyun simdi` kullan.');

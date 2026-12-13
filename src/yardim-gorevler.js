@@ -108,7 +108,7 @@ const GOREVLER = [
     ad: 'Bedava oyun ve indirim bildirimlerini aç',
     adimlar: [
       '{oyun ayar} yaz ve `kanal` seçeneğinde fırsatların geleceği kanalı seç. Bu kadarı yeter: bedava oyunlar ve %50 üstü indirimler gelmeye başlar.',
-      'İstersen aynı komutla ince ayar yap: `indirim-magaza`, `en-az-yuzde`, `bedava:Kapalı`…',
+      'İstersen ince ayar yap: {oyun indirim} ile mağaza ve en az indirim oranı, {oyun bedava} ile bedava oyunların mağazası (ya da `durum:Kapalı`).',
       'Fırsatlarda etiketlenecek bir rol oluştur (ör. @Oyun Fırsatları), "herkes bahsedebilir" seçeneğini aç ve `rol` ile seç.',
       'Şu an yayında olan fırsatları hemen görmek için {oyun simdi}.',
     ],
@@ -121,7 +121,7 @@ const GOREVLER = [
     adimlar: [
       'Bildirimlerin geleceği kanalda {yayin ekle} yaz; `platform` ve `yayinci` (kanal adı ya da adresi) seç. Kanal seçilmemişse bildirimler bu kanala gelir.',
       'Yayın başlayınca herkesin değil, isteyenlerin etiketlenmesi için bir rol oluştur (ör. @Yayın Bildirimi) ve {yayin ayar} ile `rol` seç.',
-      'Birden fazla yayıncı varsa her birine kendi rolünü verebilirsin: `ekle` sırasında `rol`, sonradan {yayin ayar} ile `yayinci` + `rol`.',
+      'Birden fazla yayıncı varsa her birine kendi rolünü verebilirsin: `ekle` sırasında `rol`, sonradan {yayin rol}.',
       'Her şeyin çalıştığını {yayin ayar} komutunun `test` seçeneğinde **True**\'yu seçerek dene.',
     ],
     ipuclari: ['Twitch ve Kick anında, YouTube 1-3 dakika içinde bildirir.'],
@@ -133,7 +133,7 @@ const GOREVLER = [
     adimlar: [
       'Her konu için bir rol oluştur (ör. @Oyun Haberleri, @Teknoloji Haberleri) ve "herkes bahsedebilir" seçeneğini aç.',
       'Haber kanalında {haber ekle} yaz; sitenin adresini ve o kaynağın konusunun rolünü seç (`rol:@Oyun Haberleri`).',
-      'Diğer siteleri de kendi konularının rolüyle ekle. Eklenmiş bir kaynağın rolünü {haber ayar} ile `kaynak` + `rol` vererek değiştir.',
+      'Diğer siteleri de kendi konularının rolüyle ekle. Eklenmiş bir kaynağın rolünü {haber rol} ile değiştir.',
       'Konu rollerini rol menüsüne koy ({rolmenu}); üyeler yalnızca ilgilendikleri haberlerde etiketlenir.',
     ],
     ipuclari: ['Kendi rolü olmayan kaynak genel haber rolünü kullanır ({haber ayar} ile `rol`).', 'Kaynaklar 10 dakikada bir kontrol edilir.'],
@@ -157,7 +157,7 @@ const GOREVLER = [
     ad: 'Seviye sistemini ve ödül rollerini aç',
     yetki: 'ManageGuild',
     adimlar: ['{seviye ayar} yaz ve `durum:Açık` seç; istersen `kanal` ile seviye duyurularının kanalını belirle.', 'Ödül rollerini {seviye odul} ile ekle: ör. `seviye:10 rol:@Aktif Üye`.'],
-    ipuclari: ['Ödülü kaldırmak için {seviye odul} komutunda rolü boş bırak.'],
+    ipuclari: ['Bir ödülü kaldırmak için {seviye odul} komutunda `seviye` ile `kaldir:Bu seviyenin ödülünü kaldır` seç.'],
   },
   {
     id: 'cekilis',

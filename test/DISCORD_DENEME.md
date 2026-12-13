@@ -159,8 +159,18 @@ Her satırda beklenen sonuç yazıyor. Farklı bir şey görürsen terminaldeki 
 
 ## Aralık 2026 düzeltmeleri
 
-`DENETIM_2026-12.md` sonrası yapılan değişiklikler. Önce `npm run komutlar` çalıştır: `/kilit` ve `/hatirlat` alt
-komutları değişti, Türkçe adlar da bununla yüklenir.
+`DENETIM_2026-12.md` sonrası yapılan değişiklikler. Önce `npm run komutlar` çalıştır: `/kilit`, `/hatirlat`, `/oyun`,
+`/yayin`, `/haber`, `/instagram`, `/ayarla`, `/seviye` ve `/uyari` alt komutları ya da seçenekleri değişti, Türkçe adlar
+da bununla yüklenir.
+
+- [ ] **Kaldırma (KD-11):** `/ayarla gunluk kaldir:Log kanalı`, `/ayarla hosgeldin kaldir:Oto rol` ve
+      `kaldir:Özel mesaj`, `/seviye ayar kaldir:Duyuru kanalı`, `/seviye odul seviye:5 kaldir:Bu seviyenin ödülünü kaldır`,
+      `/uyari kural esik:3 kaldir:Bu eşikteki kuralı kaldır` ayarı kaldırıyor. `/seviye odul seviye:5` rolsüz yazılınca
+      ödül silinmiyor, mevcut ödülü gösteriyor. `/ayarla sifirla` listede yok.
+- [ ] **Bölünen alt komutlar (KD-26):** `/oyun bedava durum:Kapalı`, `/oyun indirim magaza:Steam en-az-yuzde:75` çalışıyor;
+      `/oyun ayar` yalnızca kanal, rol, everyone ve kaldir soruyor. `/yayin rol`, `/haber rol`, `/instagram rol` ile tek
+      yayıncıya, kaynağa ya da hesaba rol verilip `kaldir:Kendi rolünü kaldır` ile geri alınıyor. `/yardim` panelinde
+      🎮 Oyun fırsatı kanalı ve rolü işlemi doğrudan formu açıyor (önce "hangi seçenekler" sorulmuyor).
 
 - [ ] Botu boş bir sunucuya ekle: sistem kanalına (yoksa yazabildiği ilk kanala) karşılama kartı düşüyor. Botun
       rolünden bir izni (ör. Üyeleri Yasakla) alıp yeniden ekle: kart eksik izni adıyla yazıyor.

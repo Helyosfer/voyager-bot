@@ -16,7 +16,7 @@ process.env.GEMINI_API_KEY = 'test-anahtari';
 process.env.GEMINI_MODEL = 'test-modeli';
 after(() => fs.rmSync(VERI, { recursive: true, force: true }));
 
-const { ApplicationCommandOptionType: T, Collection, ComponentType, ButtonStyle, PermissionFlagsBits: P, PermissionsBitField } = require('discord.js');
+const { ApplicationCommandOptionType: T, Collection, ComponentType, ButtonStyle, PermissionFlagsBits: P, PermissionsBitField, SlashCommandBuilder } = require('discord.js');
 const src = (dosya) => require(path.join(__dirname, '..', 'src', dosya));
 const panel = src('komut-paneli');
 const ISLEMLER = src('yardim-islemler');
@@ -306,8 +306,45 @@ test('/yardim paneli: seçenekli işlem form açar; gönderilen değerlerle komu
   assert.equal(e.cagrilar.length, 1);
 });
 
+// Bugünkü komutların hiçbirinin formu 5 alanı aşmıyor (aşağıdaki testte denetlenir). Alan seçimi adımı, ileride
+// eklenecek bir komut için duruyor; denemek için /oyun ayar eski 9 seçenekli biçimine döndürülür.
+function genisOyunAyari(e) {
+  const yazi = (ad) => (o) => o.setName(ad).setDescription(ad);
+  const data = new SlashCommandBuilder()
+    .setName('oyun')
+    .setDescription('Bildirimler')
+    .addSubcommand((s) =>
+      s
+        .setName('ayar')
+        .setDescription('Ayarlar')
+        .addChannelOption(yazi('kanal'))
+        .addRoleOption(yazi('rol'))
+        .addStringOption(yazi('bedava'))
+        .addStringOption(yazi('bedava-magaza'))
+        .addStringOption(yazi('indirim'))
+        .addStringOption(yazi('indirim-magaza'))
+        .addIntegerOption(yazi('en-az-yuzde'))
+        .addStringOption(yazi('everyone')),
+    )
+    .addSubcommand((s) => s.setName('simdi').setDescription('Şimdi'));
+  e.client.komutlar.set('oyun', { ...e.client.komutlar.get('oyun'), data });
+}
+
+test('/yardim paneli: her işlemin formu 5 alana sığar; ayar için ek seçim adımı gerekmez', () => {
+  const e = panelAc();
+  for (const [ad, modul] of e.client.komutlar) {
+    const veri = modul.data.toJSON();
+    const altlar = veri.options?.some((o) => o.type === T.Subcommand) ? veri.options.filter((o) => o.type === T.Subcommand).map((o) => o.name) : [null];
+    for (const alt of altlar) {
+      const alanlar = panel.alanlariHazirla(panel.hedefBul(veri, alt).secenekler);
+      assert.ok(alanlar.length <= panel.FORM_SINIRI, `/${ad}${alt ? ` ${alt}` : ''}: ${alanlar.length} alan`);
+    }
+  }
+});
+
 test('/yardim paneli: 5ten fazla seçeneği olan işlemde önce doldurulacak seçenekler seçilir', async () => {
   const e = panelAc();
+  genisOyunAyari(e);
   await yardim.execute(e);
   const secim = (await bas(e, 'yardim-calistir:oyun ayar')).guncel;
   assert.match(secim.content, /en fazla 5/);

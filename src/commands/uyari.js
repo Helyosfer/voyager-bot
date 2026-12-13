@@ -161,19 +161,23 @@ async function temizle(interaction, hedef) {
   });
 }
 
-// /uyari kural: seçeneksiz kuralları gösterir; esik ve islem verilirse kural ekler, islem "kaldir" ise kaldırır.
+// /uyari kural: seçeneksiz kuralları gösterir; esik ve islem verilirse kural ekler, esik ve kaldir:kural verilirse
+// o eşikteki kuralı kaldırır. islem:kaldir, eski biçimle (komutlar Discord'a yeniden yüklenene kadar) gelen istekler içindir.
 // Kural değiştirmek sunucunun ceza düzenini değiştirdiği için Sunucuyu Yönet ister.
 function kural(interaction) {
   const esik = interaction.options.getInteger('esik');
   const islem = interaction.options.getString('islem');
+  const kaldir = interaction.options.getString('kaldir') === 'kural' || islem === 'kaldir';
   const cevapla = (content) => interaction.reply({ content, flags: MessageFlags.Ephemeral });
-  if (!esik && !islem) return kurallar(interaction);
+  if (!esik && !islem && !kaldir) return kurallar(interaction);
   if (!interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)) return cevapla('❌ Kuralları değiştirmek için Sunucuyu Yönet yetkin olmalı.');
-  if (!esik || !islem) return cevapla('❌ Kural için hem `esik` (kaçıncı uyarıda) hem `islem` (ne yapılsın) gerekir. Kuralı kaldırmak için `islem:Kuralı kaldır` seç.');
-  if (islem === 'kaldir') {
+  if (kaldir && islem && islem !== 'kaldir') return cevapla('❌ Aynı anda hem kural ekleyip hem kaldıramazsın: `islem` ya da `kaldir` seçeneklerinden birini seç.');
+  if (kaldir && !esik) return cevapla('❌ Hangi kuralın kaldırılacağını `esik` seçeneğiyle seç (kaçıncı uyarıdaki kural).');
+  if (kaldir) {
     const silindi = uyari.kuralSil(interaction.guildId, esik);
     return cevapla(silindi ? `✅ ${esik} uyarı kuralı kaldırıldı.` : `❌ ${esik} uyarı için bir kural yok.`);
   }
+  if (!esik || !islem) return cevapla('❌ Kural için hem `esik` (kaçıncı uyarıda) hem `islem` (ne yapılsın) gerekir. Kuralı kaldırmak için `esik` ile `kaldir:Bu eşikteki kuralı kaldır` seç.');
 
   // Kuralı ekleyen, kuralın uyguladığı işlemi kendisi de yapabiliyor olmalı
   const dakika = interaction.options.getInteger('dakika') ?? 60;
@@ -181,7 +185,7 @@ function kural(interaction) {
   if (!interaction.memberPermissions?.has(yetki)) return cevapla(`❌ ${ad} kuralı ekleyebilmek için bu işlemi senin de yapabiliyor olman gerekir.`);
   const yeni = { esik, islem, ...(islem === 'sustur' ? { dakika } : {}) };
   if (!uyari.kuralEkle(interaction.guildId, yeni)) {
-    return cevapla(`❌ En fazla ${uyari.KURAL_SINIRI} kural olabilir. Önce \`/uyari kural islem:Kuralı kaldır\` ile birini kaldır.`);
+    return cevapla(`❌ En fazla ${uyari.KURAL_SINIRI} kural olabilir. Önce \`/uyari kural esik: kaldir:Bu eşikteki kuralı kaldır\` ile birini kaldır.`);
   }
   const izin = { sustur: 'Üyelere Zaman Aşımı Uygula', at: 'Üyeleri At', yasakla: 'Üyeleri Yasakla' }[islem];
   return cevapla(
@@ -199,7 +203,7 @@ function kurallar(interaction) {
   const liste = uyari.kurallar(interaction.guildId);
   return interaction.reply({
     content: liste.length
-      ? `📋 **Uyarı kuralları**\n${liste.map((k) => `• ${uyari.kuralMetni(k)}`).join('\n')}`
+      ? `📋 **Uyarı kuralları**\n${liste.map((k) => `• ${uyari.kuralMetni(k)}`).join('\n')}\n-# Kaldırmak için: \`/uyari kural esik: kaldir:Bu eşikteki kuralı kaldır\``
       : '📋 Henüz kural yok. Uyarılar yalnızca kaydedilir. Otomatik işlem için `/uyari kural esik: islem:` kullan (ör. 3. uyarıda 1 saat susturma).',
     flags: MessageFlags.Ephemeral,
   });
@@ -230,15 +234,18 @@ module.exports = {
     .addSubcommand((s) =>
       s
         .setName('kural')
-        .setDescription('Uyarı kurallarını gösterir; eşik ve işlem verirsen kural ekler ya da kaldırır')
+        .setDescription('Uyarı kurallarını gösterir; eşik ve işlem verirsen kural ekler, kaldir ile kaldırır')
         .addIntegerOption((o) => o.setName('esik').setDescription('Kaçıncı uyarıda?').setMinValue(1).setMaxValue(uyari.ESIK_SINIRI))
         .addStringOption((o) =>
           o
             .setName('islem')
             .setDescription('Ne yapılsın? (Sunucuyu Yönet gerekir)')
-            .addChoices({ name: 'Sustur', value: 'sustur' }, { name: 'At', value: 'at' }, { name: 'Yasakla', value: 'yasakla' }, { name: 'Kuralı kaldır', value: 'kaldir' }),
+            .addChoices({ name: 'Sustur', value: 'sustur' }, { name: 'At', value: 'at' }, { name: 'Yasakla', value: 'yasakla' }),
         )
-        .addIntegerOption((o) => o.setName('dakika').setDescription('Susturma kaç dakika? (varsayılan 60)').setMinValue(1).setMaxValue(40320)),
+        .addIntegerOption((o) => o.setName('dakika').setDescription('Susturma kaç dakika? (varsayılan 60)').setMinValue(1).setMaxValue(40320))
+        .addStringOption((o) =>
+          o.setName('kaldir').setDescription('Bir ayarı kaldırır (Sunucuyu Yönet gerekir)').addChoices({ name: 'Bu eşikteki kuralı kaldır', value: 'kural' }),
+        ),
     )
     .setDefaultMemberPermissions(PermissionFlagsBits.ModerateMembers)
     .setContexts(InteractionContextType.Guild),

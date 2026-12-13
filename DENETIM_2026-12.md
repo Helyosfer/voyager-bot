@@ -899,10 +899,10 @@ Düzeltmeler `denetim/aralik-2026-duzeltmeler` dalında. Bütün testler geçiyo
 |---|---|
 | KD-01 … KD-09 | Düzeltildi. KD-09: `/kilit baslat` ve `/kilit bitir` |
 | KD-10 | Düzeltildi; canlıda denenmeli. Türkçe adlar (`yardım`, `uyarı`, `çekiliş` …) `npm run komutlar` sonrası görünür |
-| KD-11 | **Yapılmadı.** Kaldırma kalıbını birleştirmek mevcut komutların biçimini değiştirir; karar bekliyor |
+| KD-11 | Düzeltildi. Bir ayarı kaldırmanın tek yolu, o ayarın alt komutundaki `kaldir` seçeneği: `/ayarla sifirla` kalktı (`/ayarla gunluk` ve `hosgeldin` içinde `kaldir`), `/seviye odul` ve `/uyari kural` da `kaldir` aldı, `/seviye ayar` duyuru kanalını kaldırabiliyor. Boş bırakılan seçenek artık hiçbir şeyi kaldırmıyor. Listeden öğe çıkarmak `cikar` olarak kaldı (`/haber cikar`, `/koruma kelime islem:Çıkar`). Her ayar kartının alt bilgisi kaldırmayı anlatıyor. Eski biçimler (`/ayarla sifirla`, `islem:Kuralı kaldır`) komutlar yeniden yüklenene kadar çalışmaya devam ediyor |
 | KD-12 | Kısmen: rehberlerin anlatımı Discord'un gösterdiği **True**/**False**'a göre yazıldı; komut örneklerinde `gizli:True` kaldı |
 | KD-13 … KD-25 | Düzeltildi |
-| KD-26 | **Yapılmadı.** `ayar` alt komutlarını bölmek komut biçimini değiştirir; karar bekliyor |
+| KD-26 | Düzeltildi. `/oyun ayar` 9 seçenekten 4'e indi; bedava oyunlar `/oyun bedava`, indirimler `/oyun indirim` oldu. Kaynak, yayıncı ve hesap başına rol `/haber rol`, `/yayin rol`, `/instagram rol` alt komutlarına taşındı. Hiçbir ayar alt komutu 5'ten fazla seçenek almıyor; `/yardim` paneli artık hiçbir işlemde "hangi seçenekler" adımını sormuyor (testle denetleniyor). Eski seçenekler komutlar yeniden yüklenene kadar çalışıyor |
 | KD-27 | Düzeltildi |
 | KD-28 … KD-43 | Düzeltildi. KD-25'in paylaşım görseli için filmden 1200×630'luk yeni bir görsel üretildi (`/paylasim.jpg`); `film.jpg` siyah ilk karedir |
 
@@ -911,6 +911,6 @@ Düzeltmeler `denetim/aralik-2026-duzeltmeler` dalında. Bütün testler geçiyo
 1. Yeni dalı gerçek bir deneme sunucusunda dene (`test/DISCORD_DENEME.md`).
 2. Sunucuda `kur.sh` ile `erisim-kur.sh`'ı README'deki sırayla yeniden çalıştır. Servis kısıtlamalarını önce bir
    deneme makinesinde ya da yanında ikinci bir yönetici oturumu açıkken dene.
-3. `npm run komutlar` ile komutları yeniden kaydet. `/kilit` alt komutlarının adı, `/hatirlat` ve Türkçe adlar
-   ancak bundan sonra görünür.
+3. `npm run komutlar` ile komutları yeniden kaydet. `/kilit` alt komutlarının adı, `/hatirlat`, KD-11 ve KD-26'nın
+   yeni seçenek ve alt komutları ile Türkçe adlar ancak bundan sonra görünür.
 4. Caddy ayarını ve Cloudflare'deki iki ayarı yap: Web Analytics kapalı, kaynak IP kısıtı.

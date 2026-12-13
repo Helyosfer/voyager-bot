@@ -1,8 +1,12 @@
 // /oyun, /yayin, /haber ve /instagram komutlarının ortak parçaları.
 //
-// Her bildirim komutunda tek bir "ayar" alt komutu vardır: seçeneksiz yazılırsa mevcut ayarları
-// gösterir, seçenek verilirse yalnızca verilenleri değiştirir. Kanal, rol ve "kaldır" seçenekleri
-// ile bunların denetimi burada; komuta özel seçenekler komutun kendi dosyasında.
+// Her bildirim komutunda bir "ayar" alt komutu vardır: seçeneksiz yazılırsa mevcut ayarları gösterir,
+// seçenek verilirse yalnızca verilenleri değiştirir. Listesi olan komutlarda (haber, yayın, Instagram)
+// tek bir kaynağın, yayıncının ya da hesabın rolü ayrı "rol" alt komutundadır.
+//
+// Bütün komutlarda aynı kural: bir ayarı kaldırmak için o ayarın alt komutundaki "kaldir" seçeneği,
+// listeden bir şey çıkarmak için "cikar" kullanılır. Kanal, rol ve "kaldır" seçenekleri ile bunların
+// denetimi burada; komuta özel seçenekler komutun kendi dosyasında.
 const { ChannelType, MessageFlags, PermissionFlagsBits } = require('discord.js');
 const { ayarKaydet, ayarlariGetir } = require('./depo');
 const { yazabilirMi, kullaniciYazabilirMi, etiketEngeli } = require('./yardimci');
@@ -15,6 +19,11 @@ const kaldirSecenegi = (o) =>
     .setName('kaldir')
     .setDescription('Bir ayarı kaldırır')
     .addChoices({ name: 'Rol etiketlemesini kaldır', value: 'rol' }, { name: 'Bildirimleri kapat (kanalı kaldır)', value: 'kanal' });
+// "rol" alt komutunun kaldır seçeneği: kaynağın, yayıncının ya da hesabın kendi rolü kalkar, genel rol etiketlenir
+const ogeKaldirSecenegi = (o) =>
+  o.setName('kaldir').setDescription('Bir ayarı kaldırır').addChoices({ name: 'Kendi rolünü kaldır (genel rol etiketlenir)', value: 'rol' });
+// Ayar kartlarının alt bilgisinde, ayarın nasıl kaldırılacağı
+const KALDIRMA_IPUCU = 'Kaldırmak için: kaldir seçeneği';
 
 // Bot bu kanala bildirim kartı gönderebilir mi? Gönderemiyorsa sebebi
 function kanalEngeli(kanal) {
@@ -96,4 +105,4 @@ const ayarCevabi = (interaction, satirlar, kart) =>
 // Rol satırı: kendi rolü olan kayıtta o rol, yoksa genel rol kullanıldığı söylenir
 const rolEtiketi = (kayitRolu) => (kayitRolu ? ` → <@&${kayitRolu}>` : '');
 
-module.exports = { kanalSecenegi, rolSecenegi, kaldirSecenegi, kanalEngeli, kullaniciEngeli, rolDenetle, kanalVeRol, kanalVarsay, ayarCevabi, rolEtiketi };
+module.exports = { kanalSecenegi, rolSecenegi, kaldirSecenegi, ogeKaldirSecenegi, KALDIRMA_IPUCU, kanalEngeli, kullaniciEngeli, rolDenetle, kanalVeRol, kanalVarsay, ayarCevabi, rolEtiketi };

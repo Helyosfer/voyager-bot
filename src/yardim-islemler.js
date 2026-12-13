@@ -36,15 +36,20 @@ module.exports = {
   'kilit bitir': { simge: '🔓', ad: 'Kilidi kaldır' },
 
   // --- Bildirimler ---
-  'oyun ayar': { simge: '🎮', ad: 'Oyun fırsatı ayarları' },
+  'oyun ayar': { simge: '🎮', ad: 'Oyun fırsatı kanalı ve rolü' },
+  'oyun bedava': { simge: '🆓', ad: 'Bedava oyun ayarları' },
+  'oyun indirim': { simge: '🏷️', ad: 'İndirim ayarları' },
   'oyun simdi': { simge: '🎁', ad: 'Fırsatları şimdi gönder' },
   'yayin ayar': { simge: '📺', ad: 'Yayın bildirimi ayarları' },
+  'yayin rol': { simge: '🏷️', ad: 'Yayıncıya özel rol' },
   'yayin ekle': { simge: '➕', ad: 'Yayıncı ekle' },
   'yayin cikar': { simge: '➖', ad: 'Yayıncı çıkar' },
   'haber ayar': { simge: '📰', ad: 'Haber bildirimi ayarları' },
+  'haber rol': { simge: '🏷️', ad: 'Kaynağa özel rol' },
   'haber ekle': { simge: '➕', ad: 'Haber kaynağı ekle' },
   'haber cikar': { simge: '➖', ad: 'Haber kaynağı çıkar' },
   'instagram ayar': { simge: '📸', ad: 'Instagram bildirimi ayarları' },
+  'instagram rol': { simge: '🏷️', ad: 'Hesaba özel rol' },
   'instagram ekle': { simge: '➕', ad: 'Instagram hesabı ekle' },
   'instagram cikar': { simge: '➖', ad: 'Instagram hesabı çıkar' },
 
@@ -65,7 +70,6 @@ module.exports = {
   'ayarla hosgeldin': { simge: '👋', ad: 'Hoş geldin mesajı ve oto rol' },
   'ayarla ozet': { simge: '📝', ad: 'Kanal özetini aç / kapat' },
   'ayarla goster': { simge: '📋', ad: 'Genel bakış ve eksik izinler' },
-  'ayarla sifirla': { simge: '♻️', ad: 'Bir ayarı sıfırla', tehlikeli: true },
   sunucukur: { simge: '🏗️', ad: 'Hazır sunucu kurulumu' },
   sunucusil: { simge: '🧹', ad: 'Kurulumu sil', tehlikeli: true },
 };

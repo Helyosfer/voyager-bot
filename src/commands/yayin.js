@@ -50,22 +50,23 @@ function kart(sunucuId) {
       [
         `**Kanal:** ${ayar.yayinKanali ? `<#${ayar.yayinKanali}>` : 'ayarlanmadı (bildirimler kapalı)'}`,
         `**Etiketlenecek rol:** ${ayar.yayinRol ? `<@&${ayar.yayinRol}>` : 'yok'}`,
-        'Kendi rolü olan yayıncı (→ ile gösterilir) genel rol yerine onu etiketler.',
+        'Kendi rolü olan yayıncı (→ ile gösterilir) genel rol yerine onu etiketler. Yayıncıya rol vermek için: `/yayin rol`.',
       ].join('\n'),
     )
     .addFields(alanlar)
-    .setFooter({ text: `${kayitlar.length} yayıncı takip ediliyor · Değiştirmek için: /yayin ayar` });
+    .setFooter({ text: `${kayitlar.length} yayıncı takip ediliyor · Değiştirmek için: /yayin ayar · /yayin rol · ${ortak.KALDIRMA_IPUCU}` });
 }
 
-// Tek bir yayıncının rolü: /yayin ayar yayinci:<ad> rol:<rol> ya da kaldir:rol
+// Tek bir yayıncının rolü: /yayin rol yayinci:<ad> rol:<rol> ya da kaldir:rol. Komutlar Discord'a yeniden
+// yüklenene kadar eski biçim (/yayin ayar yayinci:) de buraya gelir.
 function yayinciRolu(interaction, girdi) {
   const rol = interaction.options.getRole('rol');
   const kaldir = interaction.options.getString('kaldir');
   if (interaction.options.getChannel('kanal') || kaldir === 'kanal' || interaction.options.getBoolean('test')) {
-    return { hata: 'Yayıncı seçtiğinde yalnızca o yayıncının rolü değiştirilebilir. Diğer ayarlar için `yayinci` seçeneğini boş bırak.' };
+    return { hata: 'Yayıncı seçtiğinde yalnızca o yayıncının rolü değiştirilebilir. Kanal ve deneme için `/yayin ayar` kullan.' };
   }
   if (rol && kaldir === 'rol') return { hata: 'Aynı anda hem rol seçip hem rolü kaldıramazsın.' };
-  if (!rol && kaldir !== 'rol') return { hata: 'Yayıncıya ne yapılacağını seç: `rol` ile bir rol ver ya da `kaldir:Rol etiketlemesini kaldır` ile genel role döndür.' };
+  if (!rol && kaldir !== 'rol') return { hata: 'Yayıncıya ne yapılacağını seç: `rol` ile bir rol ver ya da `kaldir:Kendi rolünü kaldır` ile genel role döndür.' };
   const durum = rol ? ortak.rolDenetle(interaction, rol) : {};
   if (durum.engel) return { hata: durum.engel };
   const { kayit, hata } = yayin.rolAyarla(interaction.guildId, interaction.options.getString('platform'), girdi, rol?.id ?? null);
@@ -102,11 +103,18 @@ module.exports = {
         .setName('ayar')
         .setDescription('Ayarları ve takip listesini gösterir; seçenek verirsen yalnızca onları değiştirir')
         .addChannelOption(ortak.kanalSecenegi('Yayın bildirimlerinin gönderileceği kanal'))
-        .addRoleOption(ortak.rolSecenegi('Yayın başlayınca etiketlenecek rol (yayıncı seçersen yalnızca onun rolü)'))
-        .addStringOption(yayinciSecenegi('Rolü değiştirilecek yayıncı (boş: bütün yayıncıların genel rolü)', false))
-        .addStringOption(platformSecenegi(false))
+        .addRoleOption(ortak.rolSecenegi('Yayın başlayınca etiketlenecek genel rol (tek yayıncı için: /yayin rol)'))
         .addStringOption(ortak.kaldirSecenegi)
         .addBooleanOption((o) => o.setName('test').setDescription('Bildirim kanalına örnek bir bildirim gönderilsin mi?')),
+    )
+    .addSubcommand((s) =>
+      s
+        .setName('rol')
+        .setDescription('Bir yayıncıya genel rol yerine kendi rolünü verir ya da kaldırır')
+        .addStringOption(yayinciSecenegi('Rolü değiştirilecek yayıncı', true))
+        .addRoleOption((o) => o.setName('rol').setDescription('Bu yayıncı yayına geçince etiketlenecek rol'))
+        .addStringOption(ortak.ogeKaldirSecenegi)
+        .addStringOption(platformSecenegi(false)),
     )
     .addSubcommand((s) =>
       s
@@ -126,7 +134,7 @@ module.exports = {
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
     .setContexts(InteractionContextType.Guild),
 
-  // yayinci seçeneğine yazarken takip edilenler önerilir (yalnızca ayar ve cikar'da; ekle'de öneri yok)
+  // yayinci seçeneğine yazarken takip edilenler önerilir (rol ve cikar'da; ekle'de öneri yok)
   async autocomplete(interaction) {
     const yazilan = interaction.options.getFocused().trim().toLowerCase();
     const oneriler = yayin
@@ -142,7 +150,7 @@ module.exports = {
     const sunucuId = interaction.guildId;
     const cevapla = (content) => interaction.reply({ content, flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
 
-    if (alt === 'ayar') {
+    if (alt === 'ayar' || alt === 'rol') {
       const girdi = interaction.options.getString('yayinci');
       const { hata, satirlar } = girdi ? yayinciRolu(interaction, girdi) : ortak.kanalVeRol(interaction, ANAHTARLAR, 'Yayın bildirimleri');
       if (hata) return cevapla(`❌ ${hata}`);

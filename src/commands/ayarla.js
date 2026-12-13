@@ -15,7 +15,31 @@ const uyari = require('../uyari');
 const instagram = require('../instagram');
 const yapayzeka = require('../yapayzeka');
 
-// /ayarla sifirla seçenekleri: seçim değeri -> depodaki anahtar ve cevapta görünen ad
+// Bir ayar, ait olduğu alt komutun "kaldir" seçeneğiyle kaldırılır (bütün komutlarda aynı kural).
+// seçim değeri -> depodaki anahtar, cevapta görünen ad, kaldırınca ne olacağı ve aynı anda verilemeyecek seçenek
+const KALDIRMALAR = {
+  gunluk: {
+    kanal: { anahtar: 'logKanali', ad: 'Log kanalı', secim: 'Log kanalı (kayıtları durdurur)', sonuc: 'Olaylar artık hiçbir kanala yazılmıyor.', secenek: 'kanal' },
+  },
+  hosgeldin: {
+    kanal: { anahtar: 'hosgeldinKanali', ad: 'Hoş geldin kanalı', secim: 'Hoş geldin kanalı (mesajı durdurur)', sonuc: 'Yeni üyelere hoş geldin mesajı atılmayacak.', secenek: 'kanal' },
+    'oto-rol': { anahtar: 'otoRol', ad: 'Oto rol', secim: 'Oto rol', sonuc: 'Yeni üyelere artık rol verilmeyecek.', secenek: 'oto-rol' },
+    mesaj: { anahtar: 'hosgeldinMesaji', ad: 'Özel hoş geldin mesajı', secim: 'Özel mesaj (varsayılan mesaja döner)', sonuc: 'Varsayılan mesaj kullanılacak.', secenek: 'mesaj' },
+  },
+};
+const kaldirSecenegi = (alt) => (o) =>
+  o
+    .setName('kaldir')
+    .setDescription('Bir ayarı kaldırır')
+    .addChoices(...Object.entries(KALDIRMALAR[alt]).map(([value, { secim }]) => ({ name: secim, value })));
+const kaldirilacak = (interaction, alt) => KALDIRMALAR[alt][interaction.options.getString('kaldir')] ?? null;
+function kaldirUygula(sunucuId, { anahtar, ad, sonuc }) {
+  ayarKaydet(sunucuId, anahtar, null);
+  return `✅ ${ad} ayarı kaldırıldı. ${sonuc}`;
+}
+
+// Eski /ayarla sifirla alt komutunun seçenekleri. Alt komut artık yüklenmiyor; komutlar Discord'a yeniden
+// yüklenene kadar eski biçimle gelen istekler için duruyor.
 const AYARLAR = {
   'log-kanali': { anahtar: 'logKanali', ad: 'Log kanalı' },
   'hosgeldin-kanali': { anahtar: 'hosgeldinKanali', ad: 'Hoş geldin kanalı' },
@@ -66,7 +90,7 @@ function ayarKarti(sunucuId) {
           .join('\n'),
       },
     )
-    .setFooter({ text: 'Bütün özelliklerin durumu ve botun eksik izinleri: /ayarla goster' });
+    .setFooter({ text: 'Kaldırmak için: kaldir seçeneği · Bütün özelliklerin durumu ve botun eksik izinleri: /ayarla goster' });
 }
 
 // Botun işini yapabilmesi için gereken izinler ve eksikse neyin çalışmayacağı
@@ -149,12 +173,15 @@ function gunluk(interaction) {
   const kanal = interaction.options.getChannel('kanal');
   const kategori = interaction.options.getString('kategori');
   const durum = interaction.options.getString('durum');
-  if (!kanal && !kategori && !durum) return null;
+  const kaldir = kaldirilacak(interaction, 'gunluk');
+  if (!kanal && !kategori && !durum && !kaldir) return null;
+  if (kanal && kaldir) return { hata: 'Aynı anda hem kanal seçip hem kanalı kaldıramazsın.' };
   if (kategori && !durum) return { hata: 'Kategoriyi açmak ya da kapatmak için `durum` da seç.' };
   if (kanal && !yazabilirMi(kanal, [PermissionFlagsBits.EmbedLinks])) {
     return { hata: `${kanal} kanalına yazamıyorum. Bana orada Kanalı Görüntüle, Mesaj Gönder ve Bağlantı Yerleştir izinlerini ver.` };
   }
   const satirlar = [];
+  if (kaldir) satirlar.push(kaldirUygula(sunucuId, kaldir));
   if (kanal) {
     ayarKaydet(sunucuId, 'logKanali', kanal.id);
     satirlar.push(`✅ Log kanalı ${kanal} olarak ayarlandı.`);
@@ -180,24 +207,28 @@ async function hosgeldin(interaction) {
   const rol = interaction.options.getRole('oto-rol');
   const mesaj = interaction.options.getString('mesaj')?.trim() || null;
   const deneme = interaction.options.getBoolean('test') === true;
-  if (!kanal && !rol && !mesaj && !deneme) return null;
+  const kaldir = kaldirilacak(interaction, 'hosgeldin');
+  if (!kanal && !rol && !mesaj && !deneme && !kaldir) return null;
+  if (kaldir && { kanal, 'oto-rol': rol, mesaj }[kaldir.secenek]) return { hata: `${kaldir.ad} için aynı anda hem yeni değer verip hem kaldıramazsın.` };
   if (kanal && !yazabilirMi(kanal)) return { hata: `${kanal} kanalına yazamıyorum. Bana orada Kanalı Görüntüle ve Mesaj Gönder izinlerini ver.` };
   const engel = rol && otoRolEngeli(interaction, rol);
   if (engel) return { hata: engel };
 
   // Mesajın gideceği kanal: bu komutta seçilen, yoksa kayıtlı olan
   const onceki = ayarlariGetir(sunucuId);
-  const hedef = kanal ?? (onceki.hosgeldinKanali ? await interaction.guild.channels.fetch(onceki.hosgeldinKanali).catch(() => null) : null);
+  const kanalKalkiyor = kaldir?.secenek === 'kanal';
+  const hedef = kanal ?? (onceki.hosgeldinKanali && !kanalKalkiyor ? await interaction.guild.channels.fetch(onceki.hosgeldinKanali).catch(() => null) : null);
   if (deneme && !hedef) return { hata: 'Deneme mesajı için önce `kanal` ile bir hoş geldin kanalı seç.' };
   if (deneme && !yazabilirMi(hedef)) return { hata: `${hedef} kanalına yazamıyorum. Bana orada Kanalı Görüntüle ve Mesaj Gönder izinlerini ver.` };
   // Metni komutu kullanan yazar, kanala bot gönderir: kişi kendi yazamadığı bir kanala (ör. duyuru kanalı)
   // bot üzerinden yazı yazdıramasın
-  const ozelMetin = Boolean(mesaj || onceki.hosgeldinMesaji);
+  const ozelMetin = Boolean(mesaj || (onceki.hosgeldinMesaji && kaldir?.secenek !== 'mesaj'));
   if (hedef && (deneme || (ozelMetin && (kanal || mesaj))) && !kullaniciYazabilirMi(interaction, hedef)) {
     return { hata: `${hedef} kanalına sen de yazamıyorsun. Özel hoş geldin mesajı yalnızca senin de yazabildiğin bir kanala gönderilebilir.` };
   }
 
   const satirlar = [];
+  if (kaldir) satirlar.push(kaldirUygula(sunucuId, kaldir));
   if (kanal) {
     ayarKaydet(sunucuId, 'hosgeldinKanali', kanal.id);
     satirlar.push(`✅ Hoş geldin kanalı ${kanal} olarak ayarlandı.`);
@@ -208,7 +239,7 @@ async function hosgeldin(interaction) {
   }
   if (mesaj) {
     ayarKaydet(sunucuId, 'hosgeldinMesaji', mesaj);
-    satirlar.push('✅ Hoş geldin mesajı kaydedildi. Varsayılana dönmek için `/ayarla sifirla ayar:Özel hoş geldin mesajı`.');
+    satirlar.push('✅ Hoş geldin mesajı kaydedildi. Varsayılana dönmek için `/ayarla hosgeldin kaldir:Özel mesaj`.');
     if (!hedef) satirlar.push('Mesajın gönderilmesi için `/ayarla hosgeldin kanal:` ile bir kanal seç.');
   }
   if (deneme) {
@@ -239,6 +270,7 @@ function ozet(interaction) {
   };
 }
 
+// Eski /ayarla sifirla (bkz. AYARLAR)
 function sifirla(interaction) {
   const { anahtar, ad } = AYARLAR[interaction.options.getString('ayar', true)];
   ayarKaydet(interaction.guildId, anahtar, null);
@@ -262,7 +294,8 @@ module.exports = {
             .setDescription('Açılıp kapatılacak olay türü (boş: hepsi)')
             .addChoices({ name: 'Hepsi', value: 'hepsi' }, ...Object.entries(KATEGORILER).map(([value, name]) => ({ name, value }))),
         )
-        .addStringOption((o) => o.setName('durum').setDescription('Kategori açık mı kapalı mı?').addChoices(...DURUMLAR)),
+        .addStringOption((o) => o.setName('durum').setDescription('Kategori açık mı kapalı mı?').addChoices(...DURUMLAR))
+        .addStringOption(kaldirSecenegi('gunluk')),
     )
     .addSubcommand((s) =>
       s
@@ -273,7 +306,8 @@ module.exports = {
         .addStringOption((o) =>
           o.setName('mesaj').setDescription('Mesaj metni ({uye}, {sunucu} ve {sayi} yazdığın yere üye, sunucu adı ve üye sayısı gelir)').setMaxLength(HOSGELDIN_SINIRI),
         )
-        .addBooleanOption((o) => o.setName('test').setDescription('Kanala deneme mesajı gönderilsin mi?')),
+        .addBooleanOption((o) => o.setName('test').setDescription('Kanala deneme mesajı gönderilsin mi?'))
+        .addStringOption(kaldirSecenegi('hosgeldin')),
     )
     .addSubcommand((s) =>
       s
@@ -282,18 +316,6 @@ module.exports = {
         .addStringOption((o) => o.setName('durum').setDescription('Açık mı kapalı mı?').setRequired(true).addChoices(...DURUMLAR)),
     )
     .addSubcommand((s) => s.setName('goster').setDescription('Genel bakış: hangi özellik açık, botun eksik izinleri ve nasıl düzeltileceği'))
-    .addSubcommand((s) =>
-      s
-        .setName('sifirla')
-        .setDescription('Bir ayarı kaldırır')
-        .addStringOption((o) =>
-          o
-            .setName('ayar')
-            .setDescription('Kaldırılacak ayar')
-            .setRequired(true)
-            .addChoices(...Object.entries(AYARLAR).map(([value, { ad }]) => ({ name: ad, value }))),
-        ),
-    )
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
     .setContexts(InteractionContextType.Guild),
 

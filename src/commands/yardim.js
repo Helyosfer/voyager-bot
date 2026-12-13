@@ -301,7 +301,8 @@ function dugmeSatiri(isler, alt) {
   return gosterilen.length ? new ActionRowBuilder().addComponents(gosterilen.map(islemDugmesi)) : null;
 }
 
-// Formu 5 alandan fazla olan işlem (ör. /oyun ayar): önce hangi seçeneklerin doldurulacağı seçilir.
+// Formu 5 alandan fazla olan işlem: önce hangi seçeneklerin doldurulacağı seçilir. Bugünkü komutların hiçbirinin
+// formu 5 alanı aşmıyor (testler denetler); bu adım ileride sınırı aşan bir komut eklenirse diye duruyor.
 // Zorunlu alanlar her zaman formdadır.
 function alanSecimSatirlari(islem, alanlar) {
   const zorunlu = alanlar.filter((a) => a.zorunlu).length;
