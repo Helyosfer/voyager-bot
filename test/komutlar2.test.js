@@ -58,7 +58,11 @@ function etkilesim({ sunucu = 'g', alt, secenekler = {}, izinler = [P.ManageGuil
   const guild = {
     id: sunucu,
     ownerId: 'sahip',
-    members: { me: { id: 'bot', permissions: izinli(...botIzinleri), roles: { highest: { position: 10 } } } },
+    members: {
+      me: { id: 'bot', permissions: izinli(...botIzinleri), roles: { highest: { position: 10 } } },
+      // Sahte sunucuda kayıtlı üye yok: her kullanıcı "sunucuda değil" sayılır
+      fetch: async () => Promise.reject(Object.assign(new Error('Unknown Member'), { code: 10007 })),
+    },
     channels: {
       cache: new Collection(Object.entries(kanallar)),
       fetch: async (id) => kanallar[id] ?? Promise.reject(new Error('Unknown Channel')),
@@ -331,8 +335,8 @@ test('/ayarla gunluk ve hosgeldin: bot yazamadığı kanalı kabul etmez; seçen
   assert.equal(ayar('ayar-1').logKanali, undefined);
 
   const kabul = await calistir('ayarla', { sunucu: 'ayar-1', alt: 'gunluk', secenekler: { kanal: sahteKanal('log') } });
-  assert.equal(kabul.content, '✅ Günlük kanalı <#log> olarak ayarlandı.');
-  assert.equal(kartAlani(kabul, 'Günlük kanalı'), '<#log>', 'cevapta güncel ayarlar da görünür');
+  assert.equal(kabul.content, '✅ Log kanalı <#log> olarak ayarlandı.');
+  assert.equal(kartAlani(kabul, 'Log kanalı'), '<#log>', 'cevapta güncel ayarlar da görünür');
   assert.equal(ayar('ayar-1').logKanali, 'log');
 
   // Hoş geldin mesajı düz metindir: Bağlantı Yerleştir gerekmez, görme ve yazma gerekir
@@ -381,9 +385,9 @@ test('/ayarla gunluk kategori: tek kategori ya da hepsi açılıp kapanır; gün
 
 test('/ayarla sifirla: seçilen ayar kaldırılır, diğerleri kalır', async () => {
   for (const [anahtar, deger] of [['logKanali', 'l'], ['hosgeldinKanali', 'h'], ['otoRol', 'r']]) depo.ayarKaydet('ayar-3', anahtar, deger);
-  for (const [secim, anahtar] of [['log-kanali', 'logKanali'], ['hosgeldin-kanali', 'hosgeldinKanali'], ['oto-rol', 'otoRol']]) {
+  for (const [secim, anahtar, ad] of [['log-kanali', 'logKanali', 'Log kanalı'], ['hosgeldin-kanali', 'hosgeldinKanali', 'Hoş geldin kanalı'], ['oto-rol', 'otoRol', 'Oto rol']]) {
     const cevap = await calistir('ayarla', { sunucu: 'ayar-3', alt: 'sifirla', secenekler: { ayar: secim } });
-    assert.equal(cevap.content, `✅ ${secim} ayarı kaldırıldı.`);
+    assert.equal(cevap.content, `✅ ${ad} ayarı kaldırıldı.`, 'cevapta ayarın okunur adı yazar');
     assert.equal(ayar('ayar-3')[anahtar], null);
   }
 });
@@ -392,12 +396,12 @@ test('/ayarla ozet: yapay zekâ kurulu değilse ya da mesaj içeriği okunamıyo
   const yapayzeka = src('yapayzeka');
   const ozet = async (durum, intents = [GatewayIntentBits.MessageContent]) => (await calistir('ayarla', { sunucu: 'ayar-4', alt: 'ozet', secenekler: { durum }, intents })).content;
   assert.equal(yapayzeka.hazir(), false);
-  assert.match(await ozet('acik'), /yapay zekâ kurulu değil/);
+  assert.equal(await ozet('acik'), '❌ Bu özellik bu botta şu an kullanılamıyor.', 'sunucu yöneticisine .env anlatılmaz');
   assert.equal(ayar('ayar-4').ozetAcik, undefined);
 
   const hazir = mock.method(yapayzeka, 'hazir', () => true);
   try {
-    assert.match(await ozet('acik', []), /Message Content Intent/);
+    assert.match(await ozet('acik', []), /bu botta şu an kullanılamıyor/);
     assert.equal(ayar('ayar-4').ozetAcik, undefined);
     const acik = await ozet('acik');
     assert.match(acik, /^✅ Özetleme açık/);
@@ -411,24 +415,24 @@ test('/ayarla ozet: yapay zekâ kurulu değilse ya da mesaj içeriği okunamıyo
   assert.equal(ayar('ayar-4').ozetAcik, false);
 });
 
-test('/ayarla goster: ayarlar ve günlük kategorileri gizli kartla gösterilir', async () => {
-  const bos = await calistir('ayarla', { sunucu: 'ayar-5', alt: 'goster' });
+test('/ayarla hosgeldin (seçeneksiz): bu komutun ayarları ve log kategorileri gizli kartla gösterilir', async () => {
+  const bos = await calistir('ayarla', { sunucu: 'ayar-5', alt: 'hosgeldin' });
   assert.equal(bos.flags, MessageFlags.Ephemeral);
-  assert.equal(kartAlani(bos, 'Günlük kanalı'), 'Ayarlanmadı');
+  assert.equal(kartAlani(bos, 'Log kanalı'), 'Ayarlanmadı');
   assert.equal(kartAlani(bos, 'Kanal özetleri (/ozetle)'), '⚫ Kapalı');
-  assert.ok(kartAlani(bos, 'Günlük kategorileri').split('\n').every((s) => s.startsWith('🟢')));
+  assert.ok(kartAlani(bos, 'Log kategorileri').split('\n').every((s) => s.startsWith('🟢 Açık · ')));
 
   depo.ayarKaydet('ayar-5', 'logKanali', 'l');
   depo.ayarKaydet('ayar-5', 'otoRol', 'r');
   depo.ayarKaydet('ayar-5', 'logKategorileri', { ses: false });
-  const dolu = await calistir('ayarla', { sunucu: 'ayar-5', alt: 'goster' });
-  assert.equal(kartAlani(dolu, 'Günlük kanalı'), '<#l>');
+  const dolu = await calistir('ayarla', { sunucu: 'ayar-5', alt: 'hosgeldin' });
+  assert.equal(kartAlani(dolu, 'Log kanalı'), '<#l>');
   assert.equal(kartAlani(dolu, 'Oto rol'), '<@&r>');
-  assert.match(kartAlani(dolu, 'Günlük kategorileri'), /⚫ Ses kanalları/);
-  assert.match(kartAlani(dolu, 'Günlük kategorileri'), /🟢 Moderasyon/);
+  assert.match(kartAlani(dolu, 'Log kategorileri'), /⚫ Kapalı · Ses kanalları/, 'durum yalnızca renkle anlatılmaz');
+  assert.match(kartAlani(dolu, 'Log kategorileri'), /🟢 Açık · Moderasyon/);
 });
 
-// --- Acil durum kilidi: /kilit kapat ve /kilit ac ---
+// --- Acil durum kilidi: /kilit baslat ve /kilit bitir ---
 // İzin satırları listesini karşılaştırılabilir hale getirir
 const satirlar = (kanal) =>
   [...kanal.permissionOverwrites.cache.values()]
@@ -484,7 +488,7 @@ function kilitSunucusu(id, { botIzinleri = [P.ManageRoles, P.ManageChannels, P.M
   return { guild, kanallar: { kategori, genel, ses, konu }, sesteki, gunlukKaydi };
 }
 
-// /kilit kapat ya da /kilit ac etkileşimi
+// /kilit baslat ya da /kilit bitir etkileşimi
 const kilitEtkilesimi = (guild, alt) => ({ ...etkilesim({ sunucu: guild.id, alt }), guild, user: kullanici('yonetici') });
 // kilit.js her işlemde konsola bir özet yazar; test çıktısını kirletmesin
 async function sessizce(islem) {
@@ -498,16 +502,16 @@ async function sessizce(islem) {
 }
 const kilitKomutu = komut('kilit');
 
-test('/kilit kapat ve ac: kanallar kilitlenir, kilit açılınca izinler aynen geri gelir', async () => {
+test('/kilit baslat ve bitir: kanallar kilitlenir, kilit açılınca izinler aynen geri gelir', async () => {
   const kilit = src('kilit');
   const { guild, kanallar, sesteki, gunlukKaydi } = kilitSunucusu('kilit-a');
   const once = Object.fromEntries(Object.entries(kanallar).map(([ad, k]) => [ad, satirlar(k)]));
 
-  const acik = kilitEtkilesimi(guild, 'ac');
+  const acik = kilitEtkilesimi(guild, 'bitir');
   await kilitKomutu.execute(acik);
   assert.equal(son(acik).content, '🔓 Sunucu kilitli değil.');
 
-  const e = kilitEtkilesimi(guild, 'kapat');
+  const e = kilitEtkilesimi(guild, 'baslat');
   await sessizce(() => kilitKomutu.execute(e));
   assert.equal(e.cevaplar[0].flags, MessageFlags.Ephemeral, 'kilit sonucu yalnızca kilitleyene görünür');
   const aciklama = son(e).embeds[0].data.description;
@@ -528,11 +532,11 @@ test('/kilit kapat ve ac: kanallar kilitlenir, kilit açılınca izinler aynen g
   assert.deepEqual(satirlar(kanallar.konu), once.konu);
   assert.equal(baslik(gunlukKaydi[0]), '🔒 Sunucu kilitlendi');
 
-  const tekrar = kilitEtkilesimi(guild, 'kapat');
+  const tekrar = kilitEtkilesimi(guild, 'baslat');
   await kilitKomutu.execute(tekrar);
-  assert.equal(son(tekrar).content, '🔒 Sunucu zaten kilitli. Açmak için `/kilit ac` kullan.');
+  assert.equal(son(tekrar).content, '🔒 Sunucu zaten kilitli. Kilidi kaldırmak için `/kilit bitir` kullan.');
 
-  const ac = kilitEtkilesimi(guild, 'ac');
+  const ac = kilitEtkilesimi(guild, 'bitir');
   await sessizce(() => kilitKomutu.execute(ac));
   assert.equal(son(ac).content, '🔓 Kilit açıldı: 3 kanal kilitten önceki izinlerine döndü.');
   for (const [ad, kanal] of Object.entries(kanallar)) assert.deepEqual(satirlar(kanal), once[ad], ad);
@@ -541,44 +545,44 @@ test('/kilit kapat ve ac: kanallar kilitlenir, kilit açılınca izinler aynen g
   assert.equal(baslik(gunlukKaydi[1]), '🔓 Sunucunun kilidi açıldı');
 });
 
-test('/kilit kapat: bot izinleri yetmiyorsa hiçbir kanala dokunulmaz', async () => {
+test('/kilit baslat: bot izinleri yetmiyorsa hiçbir kanala dokunulmaz', async () => {
   const { guild, kanallar } = kilitSunucusu('kilit-b', { botIzinleri: [P.ManageChannels] });
   const once = satirlar(kanallar.genel);
-  const e = kilitEtkilesimi(guild, 'kapat');
+  const e = kilitEtkilesimi(guild, 'baslat');
   await kilitKomutu.execute(e);
   assert.match(son(e).content, /Rolleri Yönet.*Kanalları Yönet/);
   assert.deepEqual(satirlar(kanallar.genel), once);
   assert.equal(src('kilit').kilitli(guild.id), false);
 });
 
-test('/kilit kapat: aynı anda iki kez çalıştırılırsa ikincisi beklemesini söyler', async () => {
+test('/kilit baslat: aynı anda iki kez çalıştırılırsa ikincisi beklemesini söyler', async () => {
   const { guild } = kilitSunucusu('kilit-c');
-  const [ilk, ikinci] = [kilitEtkilesimi(guild, 'kapat'), kilitEtkilesimi(guild, 'kapat')];
+  const [ilk, ikinci] = [kilitEtkilesimi(guild, 'baslat'), kilitEtkilesimi(guild, 'baslat')];
   await sessizce(() => Promise.all([kilitKomutu.execute(ilk), kilitKomutu.execute(ikinci)]));
   assert.ok(son(ilk).embeds, 'ilki kilitler');
   assert.match(son(ikinci).content, /^⏳/);
-  await sessizce(() => kilitKomutu.execute(kilitEtkilesimi(guild, 'ac')));
+  await sessizce(() => kilitKomutu.execute(kilitEtkilesimi(guild, 'bitir')));
 });
 
-test('/kilit ac: açılamayan kanal kalırsa sunucu kilitli sayılır, yeniden çalıştırınca kalanlar açılır', async () => {
+test('/kilit bitir: açılamayan kanal kalırsa sunucu kilitli sayılır, yeniden çalıştırınca kalanlar açılır', async () => {
   const yetkiYok = Object.assign(new Error('Missing Permissions'), { code: 50013 });
   // genel kanalın 1. set çağrısı (kilitleme) başarılı olur, 2. çağrısı (açma) reddedilir
   const { guild, kanallar } = kilitSunucusu('kilit-d', { hatalar: [null, yetkiYok] });
   const once = Object.fromEntries(Object.entries(kanallar).map(([ad, k]) => [ad, satirlar(k)]));
-  await sessizce(() => kilitKomutu.execute(kilitEtkilesimi(guild, 'kapat')));
+  await sessizce(() => kilitKomutu.execute(kilitEtkilesimi(guild, 'baslat')));
 
   // Kilit sırasında bir rol ve bir kanal silindi: geri yüklenemezler, işlemi de bozmazlar
   guild.roles.cache.delete('uyeler');
   guild.channels.cache.delete('ses');
 
-  const ilk = kilitEtkilesimi(guild, 'ac');
+  const ilk = kilitEtkilesimi(guild, 'bitir');
   await sessizce(() => kilitKomutu.execute(ilk));
-  assert.equal(son(ilk).content, '⚠️ 1 kanal eski haline döndü, **1 kanal açılamadı** (Yetkim yetmedi (1 kanal)). Sunucu hâlâ kilitli sayılıyor; `/kilit ac` komutunu yeniden çalıştır.');
+  assert.equal(son(ilk).content, '⚠️ 1 kanal eski haline döndü, **1 kanal açılamadı** (Yetkim yetmedi (1 kanal)). Sunucu hâlâ kilitli sayılıyor; `/kilit bitir` komutunu yeniden çalıştır.');
   assert.equal(src('kilit').kilitli(guild.id), true);
   assert.deepEqual(Object.keys(depo.oku('kilit', {})[guild.id]), ['genel'], 'yalnızca açılamayanın yedeği kalır');
   assert.deepEqual(satirlar(kanallar.kategori), once.kategori);
 
-  const ikinci = kilitEtkilesimi(guild, 'ac');
+  const ikinci = kilitEtkilesimi(guild, 'bitir');
   await sessizce(() => kilitKomutu.execute(ikinci));
   assert.match(son(ikinci).content, /^🔓 Kilit açıldı: 1 kanal/);
   assert.deepEqual(satirlar(kanallar.genel), once.genel.filter((s) => s.id !== 'uyeler'), 'silinen rolün satırı geri yazılmaz');
@@ -685,7 +689,7 @@ test('/oyun ayar everyone: bot o kanalda @everyone atamıyorsa uyarılır', asyn
   const everyone = async (durum, { kanalIzinleri, botIzinleri = [] } = {}) => {
     const kanallar = kanalIzinleri ? { firsat: sahteKanal('firsat', kanalIzinleri) } : {};
     depo.ayarKaydet('oyun-2', 'oyunKanali', kanalIzinleri ? 'firsat' : null);
-    return (await calistir('oyun', { sunucu: 'oyun-2', alt: 'ayar', secenekler: { everyone: durum }, kanallar, botIzinleri })).content;
+    return (await calistir('oyun', { sunucu: 'oyun-2', alt: 'ayar', secenekler: { everyone: durum }, kanallar, botIzinleri, izinler: [P.ManageGuild, P.MentionEveryone] })).content;
   };
   // Kanal seçilmemişse sunucu geneli izne bakılır
   assert.match(await everyone('acik'), /Tüm Rollerden Bahset\*\* izni yok/);
@@ -1062,7 +1066,7 @@ test('/instagram: hesap başına rol, çıkarma ve deneme bildirimi', async () =
 // --- /koruma, /uyari, /seviye ayar alt komutları ---
 test('/koruma filtre: yalnızca tür seçilirse ayarları gösterir; durum verilmezse açık/kapalı değişmez', async () => {
   const koruma = src('koruma');
-  const filtre = async (secenekler) => calistir('koruma', { sunucu: 'koruma-1', alt: 'filtre', secenekler, botIzinleri: [P.ManageMessages, P.ModerateMembers] });
+  const filtre = async (secenekler) => calistir('koruma', { sunucu: 'koruma-1', alt: 'filtre', secenekler, izinler: [P.ManageGuild, P.ModerateMembers], botIzinleri: [P.ManageMessages, P.ModerateMembers] });
   const goster = await filtre({ tur: 'spam' });
   assert.equal(goster.embeds[0].data.title, '🛡️ Otomatik koruma');
 
@@ -1100,7 +1104,11 @@ test('/uyari sil ve kural: tek uyarı ya da hepsi; kural seçeneksiz listelenir,
   assert.match(await uyariKomutu('sil', { numara: 1, hepsi: true }), /ikisi birden olmaz/);
   assert.match(await uyariKomutu('sil', { numara: 2 }), /2\. uyarısı silindi/);
   assert.deepEqual(uyari.uyarilar(sunucu, 'h').map((u) => u.sebep), ['s0', 's2']);
-  assert.match(await uyariKomutu('sil', { hepsi: true }), /2 uyarısı silindi/);
+  // Hepsini silmek önce onay ister (ayrıntısı denetim-moderasyon.test.js'te); burada "Evet"e basılmış gibi
+  const hepsi = etkilesim({ sunucu, alt: 'sil', secenekler: { kullanici: kullanici('h'), hepsi: true }, izinler: [P.ModerateMembers] });
+  hepsi.editReply = async () => ({ awaitMessageComponent: async () => ({ customId: 'onay-evet', update: async (m) => hepsi.cevaplar.push(m) }) });
+  await komut('uyari').execute(hepsi);
+  assert.match(son(hepsi).content, /2 uyarısı silindi/);
   assert.equal(uyari.uyarilar(sunucu, 'h').length, 0);
 
   assert.match(await uyariKomutu('kural', {}), /Henüz kural yok/);

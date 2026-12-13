@@ -8,7 +8,7 @@
 const { Events, MessageFlags, PermissionFlagsBits } = require('discord.js');
 const yapayzeka = require('./yapayzeka');
 const koruma = require('./koruma');
-const { yazabilirMi, hataMetni } = require('./yardimci');
+const { yazabilirMi, hataMetni, komutKullanabilir } = require('./yardimci');
 
 // Geriye doğru en fazla bu kadar mesaj izlenir (soru ve cevaplar birlikte)
 const ZINCIR_SINIRI = 10;
@@ -65,6 +65,11 @@ async function mesajGeldi(mesaj) {
 
   const hedef = await mesaj.fetchReference().catch(() => null);
   if (!hedef || !sorCevabiMi(hedef, botId)) return;
+
+  // Yanıtlayan kişi /sor'u bu kanalda kullanabiliyor olmalı: yöneticiler komutu Entegrasyonlar'dan bir
+  // role, kişiye ya da kanala kapattıysa yanıtla da kullanılamaz. Kurallar okunamazsa da cevap verilmez.
+  const uye = mesaj.member ?? (await mesaj.guild.members.fetch(mesaj.author.id).catch(() => null));
+  if (!uye || !(await komutKullanabilir({ client: mesaj.client, guild: mesaj.guild, uye, kanal, izinler: uye.permissions }, 'sor'))) return;
 
   kanal.sendTyping?.().catch(() => {});
   const gecmis = await gecmisiTopla(mesaj, botId);

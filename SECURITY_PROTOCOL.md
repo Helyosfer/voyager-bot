@@ -4,7 +4,8 @@ Bu belge, botu geliştirirken ve işletirken uyulacak kuralları anlatır. Yaln�
 dayanır: Node.js, `discord.js`, `.env`, `data/` klasörü, `npm test`, GitHub Actions (`.github/workflows/test.yml`),
 `kur.sh` ve `vps/` betikleri. Depoda container yoktur. Testler her push'ta kendiliğinden çalışır; yayına alma elle yapılır.
 
-Denetimde bulunanlar, alınan kararlar ve kalan riskler için: [SECURITY_AUDIT.md](SECURITY_AUDIT.md).
+Denetimde bulunanlar, alınan kararlar ve kalan riskler için: [SECURITY_AUDIT.md](SECURITY_AUDIT.md) (Ekim 2026) ve
+[DENETIM_2026-12.md](DENETIM_2026-12.md) (Aralık 2026). Aşağıda `VGR-` ile başlayan numaralar bu belgelerdeki bulgulardır.
 
 ## 1. Sırlar
 
@@ -45,7 +46,7 @@ Denetimde bulunanlar, alınan kararlar ve kalan riskler için: [SECURITY_AUDIT.m
 | YouTube anahtarı | Google Cloud Console'da yenisini üret, eskisini sil, `.env`'i güncelle, yeniden başlat |
 | Instagram jetonu | Yeni jetonu `.env`'e yaz ve bir saat içinde botu yeniden başlat. Bot jetonun değiştiğini anlar, saklananı atıp uzun ömürlüsünü yeniden alır |
 | Twitch webhook imza anahtarı | Hazır bir adım yok. `data/yayin-gizli.json` silinirse bot yeni anahtar üretir, ama Twitch'teki mevcut abonelikler eski anahtarla imzalamaya devam eder ve bildirimleri reddedilir. Temiz yol: dosyayı sildikten sonra Twitch yayıncılarını `/yayin cikar` ile çıkarıp yeniden eklemek |
-| Dağıtım SSH anahtarı | Yeni anahtar çifti üret; açık anahtarı sunucuya gönderip `sudo bash vps/erisim-kur.sh <yeni.pub>` çalıştır (eski anahtarın yerine yazar). Eski özel anahtarı sil |
+| Dağıtım SSH anahtarı | Yeni anahtar çifti üret; açık anahtarı `vps/erisim-kur.sh` ve `vps/voyager-guncelle.sh` ile aynı klasöre gönderip `sudo bash erisim-kur.sh <yeni.pub>` çalıştır (eski anahtarın yerine yazar, `restrict` ekler). Eski özel anahtarı sil |
 
 Bir sırrın sızdığından şüpheleniyorsan beklemeden yenile (bkz. bölüm 6).
 
@@ -61,6 +62,10 @@ Yetki denetimleri `src/yardimci.js` içinde, tek yerde durur. Yeni bir komutta a
    komuta `kesinYetki: true` ekle: `index.js` bildirilen yetkiyi `komutYetkisiVar` ile kendisi de denetler.
    Şu an `/kilit`, `/sunucukur` ve `/sunucusil` böyle. `/yardim` panelinden çalıştırılan **her** komutta bu denetim yapılır
    (`src/komut-paneli.js` içindeki `calistirilabilir`); panelde Entegrasyonlar bölümündeki ek izinler geçmez.
+   **Kısıtlamalar ise geçer:** Discord, Entegrasyonlar'da bir komutu bir role, kişiye ya da kanala kapatan kuralları
+   yalnızca komut yazılınca uygular. Komutu başka bir yoldan çalıştıran her kod (panel, düğme, menü, "Yanıtla" ile
+   sürdürülen `/sor`) aynı kuralları `komutKullanabilir` (ya da `entegrasyonIzinleriniYukle` + `entegrasyonIzniVar`)
+   ile kendisi uygulamalı. Kurallar okunamazsa Yönetici olmayanlar için komut kapalı sayılır (VGR-31, VGR-53).
 3. **Başka bir üyeye işlem yapıyor mu?** `mudahaleEngeli`'ni çağır: kendine, bota, sunucu sahibine ve eşit ya da
    yüksek roldeki üyeye işlem yapılmasını engeller.
 4. **Bot bir rol veriyor ya da bir rolü ayara bağlıyor mu?** Komutu kullanan kişi o rolü kendisi de verebiliyor
@@ -74,12 +79,23 @@ Yetki denetimleri `src/yardimci.js` içinde, tek yerde durur. Yeni bir komutta a
    Düğmeye kimin bastığını her seferinde yeniden denetle: düğmeyi gören herkes basabilir. Menüden gelen değerleri
    kodda tanımlı listeyle eşle; gelen değeri doğrudan rol ya da kanal kimliği olarak kullanma.
    Yeni komut `/yardim` panelinde kendiliğinden çıkar: `src/yardim-islemler.js`'e adını ekle (test eksikse uyarır).
-   Seçeneksiz ve geri alınması zor bir işlemse `tehlikeli: true` ver; panel çalıştırmadan önce onay ister.
+   Seçeneksiz ve geri alınması zor bir işlemse `tehlikeli: true` ver; panel çalıştırmadan önce onay ister. Alt komut
+   komutun kendisinden fazla yetki istiyorsa (ör. `/seviye ayar`) `yetki: 'ManageGuild'` ver; panel onu yetkisi
+   olmayana göstermez. Komutun içinden onay gerekiyorsa `src/onay.js` içindeki `onayIste`'yi kullan.
 8. **Botun yetkisi yetiyor mu?** İşlemden önce botun iznini denetle ve eksikse açıkça söyle
-   (`yazabilirMi`, `uye.moderatable`, `ben.permissions.has`).
-9. **Ayar cevabı mı?** `MessageFlags.Ephemeral` ile yalnızca komutu kullanana göster.
+   (`yazabilirMi`, `uye.moderatable`, `ben.permissions.has`). Denetimi `deferReply`'dan **önce** yap: herkese açık
+   ertelenmiş bir cevaptan sonra gelen hata kanalda "düşünüyor…" bırakır.
+9. **Cevap kime görünür?** Ayar cevaplarını `MessageFlags.Ephemeral` ile yalnızca komutu kullanana göster. Bot,
+   kullanıcının yazdığı ya da istediği bir şeyi bir kanala herkese açık yazıyorsa (`/sor` cevabı, `/ozetle paylas`,
+   hoş geldin mesajı, rol menüsü, çekiliş, bildirim kanalı seçimi) kişi o kanala kendisi de yazabiliyor olmalı:
+   `kullaniciYazabilirMi`. Yazamıyorsa cevap yalnızca ona gösterilir ya da seçim reddedilir. Sınır, kota ve hata
+   mesajları her zaman yalnızca komutu kullanana gider (VGR-41, VGR-45).
 10. **Sunucular birbirini etkiliyor mu?** Veriyi her zaman `interaction.guildId` ile ayır. Bütün sunucuların
-    paylaştığı bir kaynağa (ortak sınır, dış servis kotası) dokunuyorsan bölüm 4'teki sınırları koy.
+    paylaştığı bir kaynağa (ortak sınır, dış servis kotası) dokunuyorsan bölüm 4'teki sınırları koy. Bir moderasyon
+    kararını etkileyen her önbellek ya da liste (görsel kara listesi, "temiz" kaydı gibi) sunucu başına tutulur:
+    bir sunucunun verisi başka bir sunucuda mesaj sildiremez ya da denetimi atlatamaz (VGR-36). Bütün sunucuların
+    yedeğini tek dosyada tutan kod (`kilit`) beklemeden sonra dosyayı yeniden okur ve yalnızca kendi sunucusunun
+    girdisini değiştirir (VGR-32).
 
 ## 3. Dış girdiler
 
@@ -93,7 +109,11 @@ Kullanıcının yazdığı her şey, webhook gövdeleri ve internetten indirilen
 - Kullanıcının yazdığı metni bir kimlik ya da yetki kararına karıştırma. Karıştırmak zorundaysan değeri sabit bir
   yerden oku (örnek: destek odasının sahibi konunun yalnızca başından okunur, `odaSahibi`).
 - Dosya adı, klasör yolu ya da `depo.oku`/`depo.yaz` anahtarı olarak asla kullanıcı metni kullanma; bunlar kodda
-  sabittir.
+  sabittir. Dosya adına Discord kimliği giriyorsa (`cekilisler/<sunucuId>`) önce biçimini denetle.
+- Mesaj süzgeçleri yalnızca `mesaj.content`'e bakmaz: iletilen (forward) mesajın metni ve ekleri `messageSnapshots`
+  altındadır. Metni ve ekleri `gorsel.mesajMetni` ve `gorsel.mesajEkleri` ile al (VGR-35).
+- Bir mesajdaki öğeleri (adres, ek) tek tek denetle ve her birini ayrı `try/catch` içine al: bozuk tek bir öğe
+  (ör. `decodeURIComponent` hatası) bütün mesajın denetimini kapatmasın (VGR-33).
 
 **Etiketler ve biçimlendirme**
 
@@ -112,6 +132,10 @@ Kullanıcının yazdığı her şey, webhook gövdeleri ve internetten indirilen
 - Cevabı `allowedMentions: { parse: [] }` ile gönder, `baglantisiz` ile geçir, uzunluğunu sınırla.
 - Anahtarı adres satırına değil başlığa koy. Soru metnini kayda yazma.
 - Başkalarının mesajlarını (kanal geçmişi gibi) modele göndermeden önce bunun gizlilik etkisini düşün ve belgeye yaz.
+  `/ozetle` örneği: sunucu başına açılır, yaş sınırlı kanallarda çalışmaz, özetin altında mesajların Google Gemini'ye
+  gönderildiği yazar.
+- Botun kendi mesajı bağlantı süzgecinden geçmez. Kullanıcının metnini botun mesajında tekrarlıyorsan (ör. `/sor`
+  sorusunun alıntısı) içindeki adresleri `adresleriKir` ile tıklanamaz yap.
 
 **Adres indirme**
 
@@ -137,7 +161,11 @@ Kullanıcının yazdığı her şey, webhook gövdeleri ve internetten indirilen
 - İstek işleyicisinde hata fırlatabilecek her şeyi (`new URL`, `JSON.parse`) `try/catch` içine al. Yakalanmamış bir
   hata botu bütün sunucularda kapatır.
 - Tanıtım sayfasına dış kaynak eklersen `site.js` içindeki içerik güvenlik politikasını yalnızca o kaynak kadar genişlet.
+  Sayfa şu an dışarıdan hiçbir şey (yazı tipi dahil) yüklemez. Cloudflare Web Analytics (RUM) bu alan adında kapalı
+  tutulur; politika onun betiğini bilerek engeller, çözüm politikaya izin eklemek değildir.
 - Sayfa `Strict-Transport-Security` başlığı gönderir; alan adı https ile sunulmaya devam etmelidir.
+- Sunucunun zaman aşımlarını ve bağlantı sınırını (`yayin/index.js`) kaldırma; yeni bir yol eklersen sayfaların
+  listesine (`site.js` içindeki `SAYFALAR`, `BETIKLER`, `GORSELLER`) açıkça ekle, joker yol kullanma.
 
 ## 4. Hız sınırı, zaman aşımı, hata ve kayıt
 
@@ -146,19 +174,27 @@ eklerken aynı türden bir sınır koy.
 
 | Ne | Sınır | Yer |
 |---|---|---|
-| Hatırlatıcı | Kişi başı 5 | `hatirlatici.js` |
+| Hatırlatıcı | Kişi başı 5; süre en fazla 7 gün; mesaj 500 karakter | `hatirlatici.js`, `commands/hatirlat.js` |
 | Yayıncı | Sunucu başı 50, platform başı 9000 | `yayin/index.js` |
 | Haber kaynağı | Sunucu başı 15, sahip başı 30, toplam 2700 | `haber.js` |
 | Haber kontrol turu | Aynı anda 4 kaynak; art arda üç kez hata veren ya da yavaş kalan kaynak saatte bir | `haber.js` |
+| Görülen haber kaydı | Kaynak başı 300 kimlik, her biri 24 karakterlik özet; takipten çıkan kaynağın kaydı silinir | `haber.js` |
 | Instagram hesabı | Sunucu başı 20, sahip başı 40, toplam 100; yalnızca izin verilen sunucularda | `instagram.js` |
 | Özel yasaklı kelime | Sunucu başı 100 | `commands/koruma.js` |
+| Bağlantı engel ve izin listesi | Sunucu başı her biri 100 alan | `commands/koruma.js` |
 | Destek talebi | Üye başı 10 dakikada bir ve aynı anda tek açık oda; yeni katılan 10 dakika bekler; sunucu başı saatte 15 ve aynı anda 25 açık oda | `topluluk.js` |
 | Kapalı destek odası | 30 gün; üye başı en fazla 3; kategori 40 kanala ulaşınca en eskiler silinir | `topluluk.js` |
+| Üyelik onayı, ilgi rolü menüsü, rol menüsü, çekilişe katılma | Kişi başı 1,5 saniyede bir tıklama | `topluluk.js`, `rolmenu.js`, `cekilis.js` |
+| Çekiliş | Sunucu başı aynı anda 10 süren, 30 kayıt (süren + biten; dolunca en eski biten silinir); başlatma arası 15 saniye; en fazla 14 gün, 5.000 katılımcı; biten 7 gün saklanır | `cekilis.js` |
 | `/oyun simdi` | Sunucu başı 5 dakikada bir | `commands/oyun.js` |
 | `/haber ekle` | Sunucu başı aynı anda tek işlem | `commands/haber.js` |
-| `/sor` | Kişi başı dakikada 1 ve günde 20; sunucu başı günde 150; toplam günde 450; soru 500 karakter; yalnızca izin verilen sunucularda | `yapayzeka.js` |
-| İndirilen sayfa | 3 MB, 20 saniye; ayrıştırma 5 saniye | `haber.js` |
-| Webhook gövdesi | 1 MB | `yayin/index.js` |
+| `/sor` | Günlük havuz `GEMINI_GUNLUK`'ün %90'ı (varsayılan 450), aynı modeldeki işlerin payı düşülür; son 7 günde soru soran sunucular arasında paylaştırılır. Sunucu başı günde 10-150, kişi başı 3-20 (havuz büyüdükçe genişler); kişi başı 2 dakikada 4 açık soru; bot geneli dakikada `GEMINI_DAKIKALIK`'ın %90'ı; soru 500 karakter; cevap 1.600 karakter; yalnızca izin verilen sunucularda | `yapayzeka.js` |
+| "Yanıtla" ile sürdürülen `/sor` | Zincirde en fazla 10 mesaj, modele en fazla 6.000 karakter geçmiş; her yanıt bir `/sor` hakkı | `sohbet.js`, `yapayzeka.js` |
+| `/ozetle` | 10-100 mesaj; mesaj başı 400, toplam 15.000 karakter; her özet bir `/sor` hakkı | `commands/ozetle.js`, `yapayzeka.js` |
+| Görsel denetimi | Bot geneli günde `GEMINI_GORSEL_GUNLUK` (Gemma'da 1.000, diğerlerinde 60); sunucu başı bunun dörtte biri, en fazla 200 (hak sıraya girerken düşülür); modele aynı anda 2 istek, kuyrukta toplam 30, sunucu başı 6; mesaj başı 12 resim, 25 MB (modele 8 MB, istek başı 4); aynı anda 6 indirme, indirme kuyruğu 60, bellekte en fazla 96 MB; kara liste toplam 10.000, sunucu başı 500, 90 gün | `gorsel.js` |
+| İndirilen sayfa | 3 MB, 20 saniye (DNS sorgusu dahil); ayrıştırma 5 saniye | `haber.js` |
+| Webhook gövdesi | 1 MB (`Content-Length` daha büyükse hemen reddedilir) | `yayin/index.js` |
+| HTTP sunucusu | İstek 15 saniye, başlıklar 10 saniye, boşta bağlantı 5 saniye; aynı anda 256 bağlantı | `yayin/index.js` |
 
 **Kurallar**
 
@@ -168,6 +204,10 @@ eklerken aynı türden bir sınır koy.
 - **Ortak kapasite.** Bütün sunucuların paylaştığı bir havuz varsa (toplam kaynak sayısı gibi) tek bir sunucu onun
   ancak küçük bir payını kullanabilmeli. Yayın ve haberde havuz, 180 sunucunun kendi sınırı kadardır. Havuz
   büyütülemiyorsa (Instagram'da dış servisin kotası belirler) sahip başına sınır koy (`sahibinToplami`).
+- **Ortak kuyruk.** Bütün sunucuların işlerinin beklediği bir kuyruk (görsel denetimi gibi) sunucu başına adil
+  olmalı: her sunucunun kendi sırası ve bekleyen iş sınırı olur, sıradaki iş sunucular arasında dönerek seçilir.
+  Günlük pay ve ortak kota iş **sıraya girerken** düşülür, çalışırken değil: kuyruğu dolduran sunucu payını da
+  harcamış olur. Pay dolunca sessizce durma; kayda ve sunucunun günlüğüne günde bir kez yaz (VGR-37).
 - **Hesap başına sınır yetmez.** Hesap açmak bedava olduğu için kişi başı sınırın yanına sunucu geneli bir sınır
   da koy (destek taleplerindeki saatlik sınır gibi) ve sınıra ulaşıldığında ekibe haber ver.
 - **Düzenli okunan kaynaklar.** Kullanıcının eklediği adresler düzenli okunuyorsa birkaçını aynı anda oku ve
@@ -181,7 +221,11 @@ eklerken aynı türden bir sınır koy.
   yakalanmamış bir hata botu bütün sunucularda yeniden başlatır. `index.js` böyle bir hatada sebebi kayda yazıp
   kapanır; kayıtta `Yakalanmamış hata` satırı görürsen o yolu bul ve sar.
 - **Kullanıcıya hata.** Kullanıcıya ne yapması gerektiğini söyleyen kısa bir mesaj göster. İç hata metnini
-  (`hata.message`), yığın izini, dosya yolunu ve yapılandırma ayrıntısını gösterme; ayrıntıyı kayda yaz.
+  (`hata.message`), yığın izini, dosya yolunu ve yapılandırma ayrıntısını gösterme; ayrıntıyı kayda yaz. Bu, Discord'un
+  ya da Node'un döndürdüğü hata metni için de geçerlidir: kullanıcıya giden sebep, hata koduna göre sabit bir
+  tablodan seçilir (`kilit.js` ve `topluluk.js` içindeki `SEBEPLER`), tanınmayan kod için genel bir cümle yazılır.
+  Beklenmeyen hatada `hataCevapla` kullan (VGR-63). Sunucu yöneticisinin düzeltemeyeceği bir eksik (botta yapay zekâ
+  ya da mesaj içeriği kapalı) için "Bu özellik bu botta şu an kullanılamıyor." yeter; botun kurulumunu anlatma.
 - **Kayıt.** Kayıtlar journald'de durur (`sudo journalctl -u voyager`). Kayda jeton, anahtar, anahtar taşıyan adres
   ya da mesaj içeriği yazma. Hata yazarken hata nesnesinin tamamını değil, `hata.message` ya da `hataMetni(hata)`
   yaz: Discord hata nesneleri gönderilen isteğin gövdesini, yani kullanıcının yazdığı metni taşır.
@@ -209,8 +253,10 @@ npm audit --omit=dev
 - Bir açık çıkarsa önce botun o kodu kullanıp kullanmadığına bak, sonra `npm update <paket>` ile güncelle. Güncellemeden
   sonra bölüm 7'deki kontrolleri çalıştır.
 - `discord.js` büyük sürüm atlamasını (14 → 15) ayrı bir değişiklik olarak yap; izin ve olay adları değişebilir.
-- Sunucudaki Node.js sürümünü güncel bir LTS'te tut. `kur.sh` Node'u yalnızca yoksa, NodeSource'un imzalı
-  deposundan kurar; sonraki güncellemeler sistem güncellemeleriyle (`apt upgrade`) gelir.
+- Sunucudaki Node.js sürümünü güncel bir LTS'te tut; bot en az 22 ister (`package.json`, `engines`). `kur.sh` Node'u
+  yalnızca yoksa, NodeSource'un imzalı deposundan kurar; varsa ama 22'den eskiyse durur, kendisi yükseltmez. Depodan
+  yalnızca `nodejs` paketi kurulabilir ve aynı ana sürümün yamaları otomatik güncellemelerle (`unattended-upgrades`
+  kuruluysa) gelir. CI desteklenen en eski sürümü (22), sunucudaki sürümü (24) ve en yeni LTS'i dener.
 
 ## 6. Güvenlik olayı
 
@@ -225,7 +271,10 @@ sudo systemctl stop voyager
 - Sızan sır Discord jetonuysa botu durdurmak yetmez: jetonu hemen yenile (Developer Portal → Bot → Reset Token).
   Eski jeton o anda geçersiz olur.
 - Sorun tek bir sunucudaysa: `/sunucular ayril` ile botu o sunucudan çıkar.
-- Bir Discord sunucusuna saldırı varsa: `/kitle` kanalları kilitler, `/kilidiac` geri açar.
+- Bir Discord sunucusuna saldırı varsa: `/kilit baslat` kanalları kilitler, `/kilit bitir` geri açar.
+- Bot art arda çöküp systemd tarafından durdurulduysa (`sudo journalctl -t voyager-ariza -p err`), sebebi kayıtta
+  bulmadan yeniden başlatma: `sudo journalctl -u voyager -n 200`. Sonra `sudo systemctl reset-failed voyager;
+  sudo systemctl start voyager`.
 
 **2. Kanıtı koru.** Bir şeyi silmeden ya da yeniden kurmadan önce kayıtları ve veriyi kopyala.
 
@@ -238,6 +287,8 @@ sudo cp -a /opt/voyager/data voyager-data-kopya
 ```
 
 Bu kopyalar sır içerir (`data/` içinde imza anahtarı ve Instagram jetonu vardır); paylaşma, iş bitince sil.
+Son 14 günün yedekleri `/var/backups/voyager` altında durur (yalnızca root); `data/` bozulduysa ya da kurcalandıysa
+geri yükleme adımları `vps/voyager-yedek.sh`'ın başında. Yedekler de sır içerir.
 
 **3. Sırları yenile.** Hangisinin sızdığından emin değilsen hepsini yenile: Discord jetonu, platform anahtarları,
 Instagram jetonu, dağıtım SSH anahtarı (bölüm 1). Sunucuya girildiyse sunucunun kendi SSH erişimini de gözden geçir.
@@ -275,7 +326,11 @@ npm test
 - [ ] Sözdizimi denetimi:
 
 ```bash
-for f in src/*.js src/commands/*.js src/yayin/*.js; do node --check "$f"; done
+for f in src/*.js src/commands/*.js src/yayin/*.js src/site/*.js; do node --check "$f"; done
+```
+
+```bash
+for f in kur.sh vps/*.sh; do bash -n "$f"; done
 ```
 
 - [ ] `npm audit --omit=dev` temiz.
@@ -285,6 +340,9 @@ for f in src/*.js src/commands/*.js src/yayin/*.js; do node --check "$f"; done
 - [ ] Yeni bir sır eklendiyse `.env.example`'da yalnızca adı var ve README'de nasıl üretileceği yazıyor.
 - [ ] Yeni bir özellik botta yeni bir izin gerektiriyorsa `site.js` içindeki `IZINLER`'e eklendi ve yorumda
       gerekçesi yazıyor. Yönetici (Administrator) eklenmez.
+- [ ] Bir komutun adı, alt komutu ya da seçeneği değiştiyse README, `/yardim` metinleri (`src/yardim-rehberi.js`,
+      `src/yardim-islemler.js`) ve `test/DISCORD_DENEME.md` de güncellendi.
+- [ ] Yeni bir sınır eklendiyse ya da bir sınır değiştiyse bölüm 4'teki tablo güncellendi.
 - [ ] Değişiklik önce ayrı bir deneme sunucusunda, ayrı bir jetonla denendi (`test/DISCORD_DENEME.md`).
 - [ ] Yayından sonra `sudo journalctl -u voyager -f` ile açılış satırları ve ilk dakikalar izlendi.
 
@@ -293,9 +351,25 @@ for f in src/*.js src/commands/*.js src/yayin/*.js; do node --check "$f"; done
 - `kur.sh` (servis tanımı ve kısıtlamaları) ancak sunucuda `sudo bash kur.sh` çalıştırılınca yürürlüğe girer.
   Servis dosya sistemini salt okunur görür ve yalnızca `/opt/voyager/data` klasörüne yazabilir. Bot `data/` dışında
   bir yere yazacaksa `kur.sh` içindeki `ReadWritePaths` satırına eklenmelidir. Çalıştırdıktan sonra botun açıldığını
-  ve veri yazan bir komutun (ör. `/hatirlat`) çalıştığını doğrula. Kısıtlamaları önce tek başına, geri alınabilir
-  biçimde denemek için: `SECURITY_AUDIT.md` bölüm 7.
-- `vps/erisim-kur.sh` (güncelleme betiği) ancak sunucuda `sudo bash erisim-kur.sh <açık-anahtar.pub>` çalıştırılınca
-  yenilenir; o zamana kadar `vps/gonder.sh` eski betiği kullanır. İkisi birden değiştiyse önce `kur.sh`, sonra
-  `erisim-kur.sh` çalıştırılır: güncelleme betiği `kur.sh`'ın kurduğu birimlere (`voyager-komutlar`,
-  `voyager-bagimliliklar`) dayanır.
+  ve veri yazan bir komutun (ör. `/hatirlat kur`) çalıştığını doğrula. Kısıtlamaları önce tek başına, geri alınabilir
+  biçimde denemek için: `SECURITY_AUDIT.md` bölüm 7. `kur.sh`'ın ek kısıtlamaları (`SystemCallFilter`,
+  `ProtectProc`) Linux'ta henüz denenmedi; bot başlamazsa betik hangi satırların silineceğini yazar. Sonra
+  `systemctl --failed` boş olmalı ve `systemctl list-timers voyager-yedek` bir sonraki yedeği göstermeli.
+  `vps/voyager-yedek.sh` değiştiyse `kur.sh`'ın yanına gönderilip `kur.sh` yeniden çalıştırılır.
+- Güncelleme betiği `vps/voyager-guncelle.sh` dosyasındadır; sunucuya `vps/erisim-kur.sh` kurar. İkisi aynı klasöre
+  gönderilir ve `sudo bash erisim-kur.sh` (anahtarsız: kayıtlı anahtarlar korunur) çalıştırılınca yenilenir; o
+  zamana kadar `vps/gonder.sh` eski betiği kullanır. İkisi birden değiştiyse önce `kur.sh`, sonra `erisim-kur.sh`
+  çalıştırılır: güncelleme betiği `kur.sh`'ın kurduğu birimlere (`voyager-komutlar`, `voyager-bagimliliklar`) ve
+  kurulum kullanıcısına (`voyager-kurulum`) dayanır.
+- Deploy anahtarı `restrict` ile kısıtlıdır (pty ve yönlendirme yok). `vps/gonder.sh`'a `ssh -t` ya da port
+  yönlendirme ekleme; gerekiyorsa `restrict` silinmez, `restrict,pty` yazılır.
+
+**Sunucuda elle iş yaparken**
+
+- Root olarak `/home/voyager-deploy` altına hiçbir şey yazma (`cp`, `mv`, `chown -R`, `rm` dahil) ve adı belli bir
+  geçici klasör (`/tmp/voyager-yeni` gibi) kullanma. O klasör deploy kullanıcısının elindedir; araya konan bir
+  sembolik bağ root'a başka bir dosyanın üzerine yazdırır (VGR-30). Deploy klasörüne bir şey konacaksa onu deploy
+  kullanıcısı koyar (`runuser -u voyager-deploy -- ...`); root yalnızca `voyager-guncelle`'yi çalıştırır. Film
+  güncellemesinin güvenli adımları: `vps/film/README.md`.
+- Caddy'nin yönetim arayüzü yerel bir TCP portunda açık olmamalı (`curl -s localhost:2019/config/` başarısız
+  olmalı). Ayar README'deki Caddy örneğinde (VGR-39).

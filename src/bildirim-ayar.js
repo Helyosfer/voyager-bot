@@ -5,7 +5,7 @@
 // ile bunların denetimi burada; komuta özel seçenekler komutun kendi dosyasında.
 const { ChannelType, MessageFlags, PermissionFlagsBits } = require('discord.js');
 const { ayarKaydet, ayarlariGetir } = require('./depo');
-const { yazabilirMi, etiketEngeli } = require('./yardimci');
+const { yazabilirMi, kullaniciYazabilirMi, etiketEngeli } = require('./yardimci');
 
 const kanalSecenegi = (aciklama) => (o) =>
   o.setName('kanal').setDescription(aciklama).addChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement);
@@ -20,6 +20,13 @@ const kaldirSecenegi = (o) =>
 function kanalEngeli(kanal) {
   if (yazabilirMi(kanal, [PermissionFlagsBits.EmbedLinks])) return null;
   return `${kanal} kanalına yazamıyorum. Bana orada Kanalı Görüntüle, Mesaj Gönder ve Bağlantı Yerleştir izinlerini ver.`;
+}
+
+// Bildirim kanalını seçen kişi o kanalı görüp oraya yazabiliyor olmalı; yoksa kendi yazamadığı bir kanala
+// (ör. duyurular, yalnızca yetkililerin gördüğü bir kanal) botun bildirimlerini yönlendirmiş olur.
+function kullaniciEngeli(interaction, kanal) {
+  if (kullaniciYazabilirMi(interaction, kanal)) return null;
+  return `${kanal} kanalında **Kanalı Görüntüle** ve **Mesaj Gönder** iznin yok. Bildirimleri yalnızca kendin de yazabildiğin bir kanala yönlendirebilirsin.`;
 }
 
 // Rol bildirimlerde etiketlenebilir mi? engel: seçilemez. uyari: seçilir ama etiket bildirim göndermez.
@@ -43,7 +50,7 @@ function kanalVeRol(interaction, anahtarlar, ad) {
   const kaldir = interaction.options.getString('kaldir');
   if (kanal && kaldir === 'kanal') return { hata: 'Aynı anda hem kanal seçip hem kanalı kaldıramazsın.' };
   if (rol && kaldir === 'rol') return { hata: 'Aynı anda hem rol seçip hem rolü kaldıramazsın.' };
-  const kanalSorunu = kanal && kanalEngeli(kanal);
+  const kanalSorunu = kanal && (kanalEngeli(kanal) ?? kullaniciEngeli(interaction, kanal));
   if (kanalSorunu) return { hata: kanalSorunu };
   const rolDurumu = rol ? rolDenetle(interaction, rol) : {};
   if (rolDurumu.engel) return { hata: rolDurumu.engel };
@@ -69,13 +76,13 @@ function kanalVeRol(interaction, anahtarlar, ad) {
   return { satirlar };
 }
 
-// Bildirim kanalı hiç seçilmemişse, komutun yazıldığı kanal (bot oraya kart gönderebiliyorsa)
-// kendiliğinden bildirim kanalı olur. Yapılanı anlatan satır ya da null döner.
+// Bildirim kanalı hiç seçilmemişse, komutun yazıldığı kanal (bot oraya kart gönderebiliyor, komutu kullanan
+// da oraya yazabiliyorsa) kendiliğinden bildirim kanalı olur. Yapılanı anlatan satır ya da null döner.
 function kanalVarsay(interaction, anahtar, komutAdi) {
   const sunucuId = interaction.guildId;
   if (ayarlariGetir(sunucuId)[anahtar]) return null;
   const kanal = interaction.channel;
-  if (!kanal || kanal.isThread?.() || ![ChannelType.GuildText, ChannelType.GuildAnnouncement].includes(kanal.type) || kanalEngeli(kanal)) {
+  if (!kanal || kanal.isThread?.() || ![ChannelType.GuildText, ChannelType.GuildAnnouncement].includes(kanal.type) || kanalEngeli(kanal) || kullaniciEngeli(interaction, kanal)) {
     return `ℹ️ Bildirimlerin gelmesi için \`/${komutAdi} ayar kanal:\` ile bir kanal seç.`;
   }
   ayarKaydet(sunucuId, anahtar, kanal.id);
@@ -89,4 +96,4 @@ const ayarCevabi = (interaction, satirlar, kart) =>
 // Rol satırı: kendi rolü olan kayıtta o rol, yoksa genel rol kullanıldığı söylenir
 const rolEtiketi = (kayitRolu) => (kayitRolu ? ` → <@&${kayitRolu}>` : '');
 
-module.exports = { kanalSecenegi, rolSecenegi, kaldirSecenegi, kanalEngeli, rolDenetle, kanalVeRol, kanalVarsay, ayarCevabi, rolEtiketi };
+module.exports = { kanalSecenegi, rolSecenegi, kaldirSecenegi, kanalEngeli, kullaniciEngeli, rolDenetle, kanalVeRol, kanalVarsay, ayarCevabi, rolEtiketi };

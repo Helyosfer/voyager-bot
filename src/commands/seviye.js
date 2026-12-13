@@ -1,6 +1,7 @@
 const { SlashCommandBuilder, PermissionFlagsBits, InteractionContextType, ChannelType, EmbedBuilder, MessageFlags } = require('discord.js');
 const { ayarlariGetir, ayarKaydet } = require('../depo');
-const { rolVermeEngeli, yazabilirMi } = require('../yardimci');
+const { rolVermeEngeli, yazabilirMi, kullaniciYazabilirMi } = require('../yardimci');
+const { onayIste } = require('../onay');
 const seviye = require('../seviye');
 
 const RENK = 0x57f287;
@@ -59,6 +60,13 @@ function ayarla(interaction, ayar) {
       .setFooter({ text: 'Değiştirmek için: /seviye ayar durum · kanal · Ödül için: /seviye odul' });
     return interaction.reply({ embeds: [embed], flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
   }
+  // Kendi yazamadığı bir kanala botun duyurularını yönlendiremesin
+  if (kanal && !kullaniciYazabilirMi(interaction, kanal)) {
+    return interaction.reply({
+      content: `❌ ${kanal} kanalında **Kanalı Görüntüle** ve **Mesaj Gönder** iznin yok. Duyuruları yalnızca kendin de yazabildiğin bir kanala yönlendirebilirsin.`,
+      flags: MessageFlags.Ephemeral,
+    });
+  }
   // Yalnızca kanal verildiyse sistemin açık/kapalı durumu değişmez
   const acik = durum ? durum === 'acik' : ayar.acik;
   ayarKaydet(interaction.guildId, 'seviyeAcik', acik);
@@ -75,7 +83,7 @@ function ayarla(interaction, ayar) {
     content: [
       '✅ Seviye sistemi açık. Üyeler mesaj yazdıkça XP kazanır (dakikada en fazla bir kez, mesaj başı 15-25 XP).',
       duyuru ? `Seviye atlayanlar ${duyuru} kanalında duyurulur.` : 'Seviye atlayanlar mesajı yazdıkları kanalda duyurulur. Ayrı bir kanal için `kanal` seçeneğini kullan.',
-      kanal && !yazabilirMi(kanal) ? `⚠️ ${kanal} kanalına yazamıyorum; bana Kanalı Gör ve Mesaj Gönder izni ver.` : null,
+      kanal && !yazabilirMi(kanal) ? `⚠️ ${kanal} kanalına yazamıyorum; bana Kanalı Görüntüle ve Mesaj Gönder izinlerini ver.` : null,
       'Rol ödülleri için `/seviye odul seviye: rol:`.',
     ]
       .filter(Boolean)
@@ -116,10 +124,18 @@ function odulSil(interaction, ayar, sv) {
   return interaction.reply({ content: `✅ ${sv}. seviye ödülü kaldırıldı. Rolü almış olanlardan geri alınmaz.`, flags: MessageFlags.Ephemeral });
 }
 
-function sifirla(interaction) {
+// Geri alınamaz: önce onay istenir
+async function sifirla(interaction) {
   const hedef = interaction.options.getUser('kullanici', true);
+  const toplam = seviye.xp(interaction.guildId, hedef.id);
+  if (!toplam) return interaction.reply({ content: `❌ **${hedef.tag}** henüz XP kazanmamış.`, flags: MessageFlags.Ephemeral });
+  const secim = await onayIste(interaction, {
+    metin: `⚠️ **${hedef.tag}** kişisinin ${toplam.toLocaleString('tr')} XP'si (${seviye.seviyeBul(toplam).seviye}. seviye) kalıcı olarak silinecek. Aldığı ödül rolleri geri alınmaz. Emin misin?`,
+    evet: 'Evet, sıfırla',
+  });
+  if (!secim) return;
   const oldu = seviye.sifirla(interaction.guildId, hedef.id);
-  return interaction.reply({ content: oldu ? `✅ **${hedef.tag}** kişisinin XP'si sıfırlandı.` : `❌ **${hedef.tag}** henüz XP kazanmamış.`, flags: MessageFlags.Ephemeral });
+  await secim.update({ content: oldu ? `✅ **${hedef.tag}** kişisinin XP'si sıfırlandı.` : `❌ **${hedef.tag}** henüz XP kazanmamış.`, components: [] });
 }
 
 const ALT_KOMUTLAR = { goster, siralama, ayar: ayarla, odul, sifirla };

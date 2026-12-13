@@ -8,8 +8,10 @@ const {
   EmbedBuilder,
   MessageFlags,
   StringSelectMenuBuilder,
+  escapeMarkdown,
 } = require('discord.js');
 const topluluk = require('../topluluk');
+const { logGonder, hataMetni } = require('../yardimci');
 
 const { SABLONLAR } = topluluk;
 
@@ -28,6 +30,12 @@ const ONERILEN = [
 const SECIM_SURESI = 180_000;
 
 const { islemde } = topluluk; // Kurulumu ya da silmesi şu an süren sunucular
+
+// Yeni yetkili rollerinin üstünde kalan, Rolleri Yönet yetkili mevcut rollerin adları (kart alanına sığacak kadarı)
+function rolAdlari(adlar) {
+  const ilk = adlar.slice(0, 10).map((ad) => `**${escapeMarkdown(ad).slice(0, 40)}**`);
+  return ilk.join(', ') + (adlar.length > 10 ? ` … ve ${adlar.length - 10} rol daha` : '');
+}
 
 // Şablonların karşılaştırması: hangisi ne kurar
 function sablonListesi() {
@@ -87,13 +95,24 @@ function onizleme(plan, eksikOnerilen) {
       '• Günlük, hoş geldin ve bildirim kanalları botun ayarlarına kendiliğinden bağlanır.',
       plan.ayarlar.length ? `• Açılacak: **${plan.ayarlar.map((a) => a.ad).join(', ')}**. Sonradan ilgili komutla kapatabilirsin.` : null,
       plan.atlanan.length
-        ? `• Açılmayacak: ${plan.atlanan.map((a) => a.ad).join(', ')}. Bunlar mesaj metnini okumayı ister, ama botta Message Content Intent kapalı.`
+        ? `• Açılmayacak: ${plan.atlanan.map((a) => a.ad).join(', ')}. Bunlar mesaj metnini okumayı ister; bu botta mesaj içeriği okunmuyor.`
         : null,
       eksikOnerilen.length ? `• ⚠️ Bende şu izinler yok: **${eksikOnerilen.join(', ')}**. Kurulum çalışır ama bu izinlere dayanan kurallar (özellikle ses kanalları) eksik kalır.` : null,
     ]
       .filter(Boolean)
       .join('\n'),
   });
+  // Rollerle ilgili güvenlik uyarıları ayrı alanda: bir alan en fazla 1024 karakter alır
+  const uyarilar = [
+    plan.yetkiliRoller?.length
+      ? `• Şu mevcut roller yönetim yetkisi taşıyor: **${plan.yetkiliRoller.join(', ')}**. Kurulum bunları üyelerin kendisinin aldığı rol olarak kullanır; yetkileri kaldırılana kadar bu rolleri kimseye vermem.`
+      : null,
+    plan.ustRoller?.length ? `• Şu mevcut roller benim rolümün üstünde: **${plan.ustRoller.join(', ')}**. Verebilmem için Voyager rolünü üstlerine taşı.` : null,
+    plan.ustYetkililer?.length
+      ? `• Yeni yetkili rolleri (${plan.yeniYetkililer.join(', ')}) rol listesinin en altında oluşur. **Rolleri Yönet** yetkisi taşıyan şu roller onların üstünde kalır ve bu rolleri kendine ya da başkasına verebilir: ${rolAdlari(plan.ustYetkililer)}. Kurulumdan sonra yetkili rollerini bunların üstüne taşı.`
+      : null,
+  ].filter(Boolean);
+  if (uyarilar.length) embed.addFields({ name: '⚠️ Dikkat', value: uyarilar.join('\n').slice(0, 1024) });
   return embed;
 }
 
@@ -104,22 +123,28 @@ function sonucKarti(sonuc, sablon) {
     .setDescription(
       [
         `${sablon.ad} şablonu: ${sonuc.olusturulan} öğe oluşturuldu.`,
-        sonuc.hata ? `Hata: ${sonuc.hata}\nOluşturulanlar yerinde duruyor; komutu yeniden çalıştırırsan kaldığı yerden devam eder.` : null,
+        sonuc.hata ? `Sebep: ${sonuc.hata}.\nOluşturulanlar yerinde duruyor; komutu yeniden çalıştırırsan kaldığı yerden devam eder.` : null,
         ...sonuc.uyarilar.map((u) => `⚠️ ${u}`),
       ]
         .filter(Boolean)
         .join('\n'),
     );
+  // Yarıda kalan kurulumda da geçerli: yetkili rolleri ilk adımda oluşur
+  if (sonuc.ustYetkililer?.length && sonuc.olusturulan) {
+    embed.addFields({
+      name: '⚠️ Yetkili rollerini yukarı taşı',
+      value: `Yeni yetkili rolleri (${sonuc.yeniYetkililer.join(', ')}) rol listesinin en altında oluştu. **Rolleri Yönet** yetkisi taşıyan şu roller onların üstünde ve bu rolleri kendine ya da başkasına verebilir: ${rolAdlari(sonuc.ustYetkililer)}.\nSunucu Ayarları → Roller bölümünden yetkili rollerini bunların üstüne sürükle.`.slice(0, 1024),
+    });
+  }
   if (sonuc.baglanan.length) embed.addFields({ name: 'Bota bağlananlar', value: sonuc.baglanan.join('\n').slice(0, 1024) });
   if (sonuc.acilan.length) embed.addFields({ name: 'Açılan özellikler', value: sonuc.acilan.map((a) => `• ${a}`).join('\n') });
   if (!sonuc.hata) {
     embed.addFields({
       name: 'Sıradaki adımlar',
       value: [
-        '• **Voyager rolünü** rol listesinde yeni rollerin üstüne taşı; yoksa rol verme işleri çalışmaz.',
         '• Ekibine yetkili rollerini ver.',
         ...(sablon.sonraki ?? []).map((s) => `• ${s}`),
-        '• Koruma ayarları: `/koruma goster` · Saldırı anında: `/kilit kapat`.',
+        '• Koruma ayarları: `/koruma goster` · Saldırı anında: `/kilit baslat`.',
       ]
         .join('\n')
         .slice(0, 1024),
@@ -189,12 +214,27 @@ module.exports = {
     if (islemde.has(guild.id)) {
       return secim.update({ content: '⏳ Bu sunucuda şu an başka bir kurulum ya da silme sürüyor. Bitmesini bekle.', embeds: [], components: [] });
     }
+    // İşaret, onayın hemen ardından (araya hiçbir bekleme girmeden) konur ve yalnızca burada kaldırılır
     islemde.add(guild.id);
-    await secim.update({ content: '⏳ Kuruluyor…', embeds: [], components: [] });
-    // Onay beklenirken sunucu değişmiş olabilir; plan sunucunun güncel haline göre yeniden çıkarılır
-    const sonuc = await topluluk
-      .kur(guild, topluluk.planla(guild, sablonAdi), interaction.user.tag, (metin) => secim.editReply({ content: metin }))
-      .finally(() => islemde.delete(guild.id));
+    let sonuc;
+    try {
+      await secim.update({ content: '⏳ Kuruluyor…', embeds: [], components: [] });
+      // Onay beklenirken sunucu değişmiş olabilir; plan sunucunun güncel haline göre yeniden çıkarılır
+      sonuc = await topluluk.kur(guild, topluluk.planla(guild, sablonAdi), interaction.user.tag, (metin) => secim.editReply({ content: metin }));
+    } finally {
+      islemde.delete(guild.id);
+    }
+    // Toplu değişiklik sunucunun günlüğüne de yazılır (bot kendi denetim kaydı girdilerini günlüğe aktarmaz)
+    console.log(`/sunucukur: ${guild.id} · ${interaction.user.id} · ${sablonAdi} · ${sonuc.olusturulan} öğe${sonuc.hata ? ' (yarıda kaldı)' : ''}`);
+    await logGonder(guild, {
+      baslik: sonuc.hata ? 'Sunucu kurulumu yarıda kaldı' : 'Sunucu kurulumu yapıldı',
+      renk: sonuc.hata ? 0xfee75c : 0x57f287,
+      yetkili: interaction.user,
+      ek: [
+        { name: 'Şablon', value: SABLONLAR[sablonAdi].ad, inline: true },
+        { name: 'Oluşturulan', value: `${sonuc.olusturulan} öğe`, inline: true },
+      ],
+    }).catch((hata) => console.error('/sunucukur günlüğe yazılamadı:', hataMetni(hata)));
     return secim.editReply({ content: '', embeds: [sonucKarti(sonuc, SABLONLAR[sablonAdi])] });
   },
 

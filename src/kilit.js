@@ -1,4 +1,4 @@
-// Acil durum kilidi (/kilit kapat, /kilit ac): saldırı anında sunucudaki bütün kanalları
+// Acil durum kilidi (/kilit baslat, /kilit bitir): saldırı anında sunucudaki bütün kanalları
 // tek komutla kullanılamaz hale getirir, sonra eski haline döndürür.
 //
 // Nasıl çalışır: önce bütün kanalların izin listeleri saklanır. Sonra her kanalda,
@@ -47,13 +47,16 @@ async function gruplarHalinde(liste, islem) {
   return hatalar;
 }
 
+// Kullanıcıya gösterilen sebepler. Discord'un ya da Node'un kendi hata metni gösterilmez; ayrıntı yalnızca kayda yazılır.
+const SEBEPLER = { [YETKI_YOK]: 'Yetkim yetmedi', 50001: 'Kanala erişimim yok', 10003: 'Kanal artık yok' };
+
 // Başarısız kanalların sebeplerini kayıtlara yazar ve kısa bir özet döndürür
 function hataOzeti(islem, kanallar, hatalar) {
   const sebepler = new Map();
   hatalar.forEach((hata, i) => {
     if (!hata) return;
     console.error(`${islem} başarısız (#${kanallar[i].name}):`, hata.code ?? '', hata.message);
-    const sebep = hata.code === YETKI_YOK ? 'Yetkim yetmedi' : hata.code === 50001 ? 'Kanala erişimim yok' : hata.message;
+    const sebep = SEBEPLER[hata.code] ?? 'Beklenmeyen bir hata';
     sebepler.set(sebep, (sebepler.get(sebep) ?? 0) + 1);
   });
   return [...sebepler].map(([sebep, adet]) => `${sebep} (${adet} kanal)`);
@@ -71,7 +74,7 @@ async function kilitle(guild, yapan) {
   const kanallar = [...guild.channels.cache.values()].filter(kilitlenebilir);
 
   // Hiçbir şeye dokunulmadan önce her kanalın izinleri saklanıp diske yazılır:
-  // işlem yarıda kesilse bile /kilit ac geri alabilsin.
+  // işlem yarıda kesilse bile /kilit bitir geri alabilsin.
   const yedek = Object.fromEntries(
     kanallar.map((kanal) => [
       kanal.id,
@@ -185,8 +188,7 @@ async function kilitle(guild, yapan) {
 
 async function ac(guild, yapan) {
   const sebep = `Kilit açıldı (${yapan.tag})`;
-  const hepsi = oku('kilit', {});
-  const yedek = hepsi[guild.id] ?? {};
+  const yedek = oku('kilit', {})[guild.id] ?? {};
   const kanallar = Object.keys(yedek)
     .map((id) => guild.channels.cache.get(id))
     .filter(Boolean); // Kilit sırasında silinen kanallar atlanır
@@ -205,6 +207,9 @@ async function ac(guild, yapan) {
   );
 
   const basarisiz = hatalar.filter(Boolean).length;
+  // Dosya bütün sunucuların yedeğini tutar ve yukarıdaki işlem saniyelerce sürebilir; bu arada başka bir
+  // sunucu kilitlenmiş olabilir. Dosya yeniden okunur ve yalnızca bu sunucunun girdisi değiştirilir.
+  const hepsi = oku('kilit', {});
   // Açılamayan kanal kaldıysa onların yedeği saklanır; komut yeniden çalıştırılabilsin
   if (basarisiz) {
     hepsi[guild.id] = Object.fromEntries(sirali.filter((_, i) => hatalar[i]).map((k) => [k.id, yedek[k.id]]));
@@ -254,7 +259,7 @@ function baslat(client) {
 }
 
 // Bir sunucuda aynı anda tek bir kilitleme ya da açma işlemi yürütülür; süren bir işlem varsa
-// null döner. İki /kilit kapat üst üste binerse ikincisi yedeği, birincinin kilitlemeye başladığı
+// null döner. İki /kilit baslat üst üste binerse ikincisi yedeği, birincinin kilitlemeye başladığı
 // izinlerle yeniden alır ve kilitten önceki izinler bir daha geri getirilemez.
 const islemde = new Set();
 const tekSefer = (islem) => async (guild, yapan) => {

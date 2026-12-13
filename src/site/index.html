@@ -3,16 +3,30 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Başlık ve tanım botta açık olan özelliklere göre seçilir (site.js, "kosullar") -->
+<!--yz-->
 <title>Voyager — Yapay zekâ destekli Discord botu</title>
-<meta name="description" content="Voyager, yapay zekâ destekli bir Discord botu. Sorularını cevaplar, oyun fırsatlarını inceler ve dolandırıcılık görsellerini yakalar. Sunucunu kurar, korur; yayın, oyun fırsatı ve haber bildirimleri gönderir.">
 <meta property="og:title" content="Voyager — Yapay zekâ destekli Discord botu">
+<!--gorsel-->
+<meta name="description" content="Voyager, yapay zekâ destekli bir Discord botu. Sorularını cevaplar, oyun fırsatlarını inceler ve dolandırıcılık görsellerini yakalar. Sunucunu kurar, korur; yayın, oyun fırsatı ve haber bildirimleri gönderir.">
 <meta property="og:description" content="Sorularını cevaplar, oyun fırsatlarını inceler, dolandırıcılık görsellerini yakalar. Sunucunu kurar, korur ve haberdar eder.">
+<!--/gorsel-->
+<!--gorsel-yok-->
+<meta name="description" content="Voyager, yapay zekâ destekli bir Discord botu. Sorularını cevaplar, oyun fırsatlarını inceler. Sunucunu kurar, korur; yayın, oyun fırsatı ve haber bildirimleri gönderir.">
+<meta property="og:description" content="Sorularını cevaplar, oyun fırsatlarını inceler. Sunucunu kurar, korur ve haberdar eder.">
+<!--/gorsel-yok-->
+<!--/yz-->
+<!--yz-yok-->
+<title>Voyager — Sunucunu kuran ve koruyan Discord botu</title>
+<meta property="og:title" content="Voyager — Sunucunu kuran ve koruyan Discord botu">
+<meta name="description" content="Voyager bir Discord botu. Sunucunu tek komutla kurar, korur; yayın, oyun fırsatı ve haber bildirimleri gönderir.">
+<meta property="og:description" content="Sunucunu tek komutla kurar, korur ve haberdar eder.">
+<!--/yz-yok-->
 <meta property="og:type" content="website">
+<meta property="og:locale" content="tr_TR">
+{{PAYLASIM}}
 <meta name="theme-color" content="#000000">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23000'/%3E%3Cellipse cx='32' cy='32' rx='23' ry='9' fill='none' stroke='%23bf9bff' stroke-width='2' transform='rotate(-28 32 32)'/%3E%3Ccircle cx='32' cy='32' r='7' fill='%23ff5d7d'/%3E%3C/svg%3E">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
 <style>
   :root {
     --bg: #000000;
@@ -27,7 +41,8 @@
     --border: rgba(255, 255, 255, 0.1);
     --radius: 28px;
     --max-width: 1080px;
-    --sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    /* Yazı tipi dışarıdan yüklenmez: Inter kuruluysa o, değilse sistemin kendi yazı tipi */
+    --sans: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     --mono: ui-monospace, "SF Mono", "Cascadia Code", Consolas, monospace;
     color-scheme: dark;
   }
@@ -92,7 +107,7 @@
   .btn-ghost { border-color: rgba(255, 255, 255, 0.28); background: rgba(0, 0, 0, 0.6); }
   .btn-ghost:hover { border-color: var(--accent); }
   .btn-large { padding: 17px 38px; font-size: 1.12rem; font-weight: 600; }
-  a:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 999px; }
+  a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 999px; }
 
   /* Giriş */
   .hero {
@@ -127,6 +142,22 @@
     height: 100%;
     object-fit: cover;
   }
+  /* Filmi durdurup oynatan düğme: film.js yalnızca film oynuyorsa gösterir */
+  .film-dugme {
+    position: absolute;
+    right: 20px;
+    bottom: 18px;
+    padding: 7px 14px;
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.6);
+    color: #d2d2d7;
+    font: 500 0.78rem var(--sans);
+    cursor: pointer;
+    transition: border-color 0.2s ease, color 0.2s ease;
+  }
+  .film-dugme:hover { border-color: var(--accent); color: #fff; }
+  .film-dugme[hidden] { display: none; }
 
   h1 {
     margin: 0;
@@ -161,7 +192,10 @@
   }
 
   /* Bölümler */
-  section { padding: 0 0 clamp(72px, 11vw, 130px); scroll-margin-top: 20px; }
+  /* scroll-margin-top: bağlantıyla gelinen bölüm 52 px'lik sabit üst çubuğun altında kalmasın */
+  section, article[id] { scroll-margin-top: 64px; }
+  section { padding: 0 0 clamp(72px, 11vw, 130px); }
+  section:focus { outline: none; } /* sahne.js bağlantıyla gelinen bölüme odağı taşır; bölümün çerçevesi çizilmesin */
   .son { padding-top: clamp(72px, 11vw, 130px); }
   .kicker { margin: 0 0 18px; font-size: 0.9rem; color: #c7c7cc; }
   .kicker .num { margin-right: 10px; font: 0.8rem var(--mono); color: var(--accent); }
@@ -172,7 +206,7 @@
     line-height: 1.04;
     letter-spacing: -0.04em;
   }
-  h2 .dim { color: #4a4850; }
+  h2 .dim { color: #8a8790; } /* siyah üstünde 5,9:1 */
   .lead { max-width: 34rem; margin: 22px 0 0; font-size: 1.12rem; color: var(--muted); }
   code { font: 0.92em var(--mono); color: var(--text); }
 
@@ -215,7 +249,7 @@
   .yan-link:hover { border-color: var(--accent-2); }
   .yan-link { display: inline-block; margin-top: 20px; font-size: 0.95rem; font-weight: 500; }
   .yan-link.satir-ici { display: inline; margin: 0; font-size: inherit; font-weight: inherit; }
-  .yan-link:focus-visible { border-radius: 4px; }
+  .yan-link:focus-visible, footer a:focus-visible { border-radius: 4px; }
 
   /* Yapay zekâ: her özellik yanında örnek bir Discord mesajıyla */
   .ozellikler { display: grid; gap: 18px; }
@@ -316,6 +350,21 @@
   .menu-ornek { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
   .menu-ornek span { padding: 4px 9px; border-radius: 6px; background: #2b2b31; font-size: 0.78rem; color: #dbdbe0; }
 
+  /* Komut listesi: site.js komut dosyalarından üretir */
+  .komut-karti { margin-top: 18px; }
+  .komut-listesi { columns: 2; column-gap: 40px; margin: 0; padding: 0; list-style: none; }
+  .komut-listesi li { display: grid; grid-template-columns: 7.2rem minmax(0, 1fr); gap: 12px; padding: 7px 0; break-inside: avoid; font-size: 0.9rem; line-height: 1.45; color: var(--muted); }
+  .komut-listesi code { color: #c9b5ff; overflow-wrap: anywhere; }
+
+  /* Davetin istediği izinler */
+  .izinler { max-width: 46rem; margin: 56px auto 0; padding: 30px 32px 32px; text-align: left; }
+  .izinler:hover, .js .izinler.reveal.gorundu:hover { transform: none; }
+  .izinler h3 { font-size: 1.25rem; margin-bottom: 14px; }
+  .izinler ul { margin: 0 0 16px; padding-left: 1.1em; color: var(--muted); font-size: 0.95rem; line-height: 1.55; }
+  .izinler li + li { margin-top: 8px; }
+  .izinler b { color: var(--text); font-weight: 600; }
+  .izinler p { font-size: 0.95rem; }
+
   .son { text-align: center; }
   .son h2 { background: var(--silver); -webkit-background-clip: text; background-clip: text; color: transparent; padding-bottom: 0.1em; }
   .adimlar {
@@ -334,6 +383,8 @@
 
   footer { border-top: 1px solid var(--border); padding: 26px 0 34px; font-size: 0.8rem; color: var(--muted); }
   footer .container { display: flex; flex-wrap: wrap; gap: 8px 24px; justify-content: space-between; }
+  footer nav { display: flex; flex-wrap: wrap; gap: 8px 20px; }
+  footer nav a { color: #c7c7cc; }
   footer a:hover { color: var(--text); }
 
   /* ---------- Sahneler (sahne.js) ----------
@@ -388,6 +439,10 @@
     .ozellik { grid-template-columns: 1fr; padding: 28px 20px 22px; }
     .ozellik:nth-child(even) .ornek { order: 0; }
     .ornek { padding: 16px 14px 18px; }
+    .komut-listesi { columns: 1; }
+    .komut-listesi li { grid-template-columns: 6.4rem minmax(0, 1fr); }
+    .izinler { padding: 26px 22px 28px; }
+    .film-dugme { right: 12px; bottom: 12px; }
   }
   @media (max-width: 420px) {
     .alanlar { grid-template-columns: 1fr; }
@@ -395,7 +450,13 @@
   @media (prefers-reduced-motion: reduce) {
     html { scroll-behavior: auto; }
     .js .reveal { opacity: 1; transform: none; transition: none; }
-    .btn, .card { transition: none; }
+    .btn, .card, .film-dugme { transition: none; }
+  }
+  /* Yüksek karşıtlık modu: zemini silinen geçişli (saydam) yazılar görünür kalsın, düğmelerin sınırı olsun */
+  @media (forced-colors: active) {
+    h1, .logo, .sayilar b, .son h2 { background: none; -webkit-background-clip: border-box; background-clip: border-box; color: CanvasText; }
+    h2 .dim { color: CanvasText; }
+    .btn, .nav-cta, .film-dugme { border: 1px solid ButtonText; }
   }
 </style>
 </head>
@@ -404,10 +465,10 @@
   <div class="container nav">
     <a class="logo" href="#ust">voyager</a>
     <nav class="nav-right" aria-label="Sayfa">
-      <a class="gizle" href="#yz">Özellikler</a>
+      <a class="gizle" href="{{ILK_BOLUM}}">Özellikler</a>
       <a class="gizle" href="#komutlar">Komutlar</a>
       <a class="gizle" href="https://github.com/Helyosfer/voyager-bot" rel="noopener">GitHub</a>
-      <a class="nav-cta" href="{{DAVET}}" rel="noopener">Sunucuna ekle</a>
+      <a class="nav-cta" href="{{DAVET}}" rel="noopener">{{DAVET_YAZI}}</a>
     </nav>
   </div>
 </header>
@@ -417,28 +478,47 @@
     <!-- Film: önce Big Bang bir kez oynar, sonra 7.5. saniyeden itibaren döngü döner (vps/film-hazirla.sh).
          ?v= değişince tarayıcılar ve Cloudflare eski dosyayı önbellekten vermez. -->
     <video id="film" class="film" muted playsinline preload="none" aria-hidden="true" tabindex="-1" poster="/film.jpg?v=5" data-src="/film.mp4?v=5" data-dongu="7.5"></video>
-    <!-- Filmi başlatan betik hemen filmden sonra ve async: defer olsaydı sayfanın sonunu ve yazı tipi
-         stilinin inmesini bekler, film birkaç saniye geç başlardı -->
+    <button class="film-dugme" id="film-dugme" type="button" aria-pressed="false" hidden>Animasyonu durdur</button>
+    <!-- Filmi başlatan betik hemen filmden (ve düğmesinden) sonra ve async: defer olsaydı sayfanın sonunu
+         bekler, film geç başlardı -->
     <script src="/film.js" async></script>
 
     <div class="hero-content">
       <h1>Voyager</h1>
+      <!--gorsel-->
       <p class="role">Yapay zekâ destekli Discord botu. Sorularını cevaplar, dolandırıcılık görsellerini yakalar; sunucunu kurar, korur ve haberdar eder.</p>
+      <!--/gorsel-->
+      <!--yz-->
+      <!--gorsel-yok-->
+      <p class="role">Yapay zekâ destekli Discord botu. Sorularını cevaplar, oyun fırsatlarını inceler; sunucunu kurar, korur ve haberdar eder.</p>
+      <!--/gorsel-yok-->
+      <!--/yz-->
+      <!--yz-yok-->
+      <p class="role">Discord botu. Sunucunu tek komutla kurar, korur; yayınları, oyun fırsatlarını ve haberleri kanalına getirir.</p>
+      <!--/yz-yok-->
       <div class="hero-actions">
-        <a class="btn btn-primary" href="{{DAVET}}" rel="noopener">Sunucuna ekle</a>
-        <a class="btn btn-ghost" href="#yz">Neler yapar</a>
+        <a class="btn btn-primary" href="{{DAVET}}" rel="noopener">{{DAVET_YAZI}}</a>
+        <a class="btn btn-ghost" href="{{ILK_BOLUM}}">Neler yapar</a>
       </div>
     </div>
     <div class="scroll-hint" aria-hidden="true">KAYDIR</div>
   </div>
 
-  <!-- Her bölüm bir sahneyle açılır: başlık ekranda durur, kaydırdıkça kelime kelime yanar (sahne.js) -->
+  <!-- Her bölüm bir sahneyle açılır: başlık ekranda durur, kaydırdıkça kelime kelime yanar (sahne.js).
+       Bölüm numaralarını site.js sırayla yeniden yazar (çıkarılan bölüm olursa sıra atlamasın). -->
+  <!--yz-->
   <section id="yz">
     <div class="sahne">
       <div class="sahne-ic container">
         <p class="kicker"><span class="num">01</span>Yapay zekâ</p>
+        <!--gorsel-->
         <h2 class="kelimeler">Sorularını cevaplar.<br><span class="dim">Dolandırıcılığı görselden tanır.</span></h2>
         <p class="lead">Google'ın Gemini yapay zekâsıyla çalışır: sorularını cevaplar, oyunları inceler, metin filtrelerinin göremediği sahte görselleri yakalar.</p>
+        <!--/gorsel-->
+        <!--gorsel-yok-->
+        <h2 class="kelimeler">Sorularını cevaplar.<br><span class="dim">Oyun fırsatlarını inceler.</span></h2>
+        <p class="lead">Google'ın Gemini yapay zekâsıyla çalışır: sorularını cevaplar, indirime giren oyunları inceler.</p>
+        <!--/gorsel-yok-->
       </div>
     </div>
     <div class="container">
@@ -484,13 +564,14 @@
                     <div class="alan"><b>🎯 Kimlere hitap ediyor</b><span>Hikâyeli bulmaca oyunlarını sevenlere</span></div>
                     <div class="alan"><b>⭐ Voyager puanı</b><span class="puan">8,6/10</span><span class="alt-yazi">Steam %92 olumlu · Metacritic 86/100</span></div>
                   </div>
-                  <span class="alt-yazi">İnceleme yapay zekâ ile yazıldı, hata içerebilir</span>
+                  <span class="alt-yazi">İnceleme Steam mağaza bilgilerinden yapay zekâyla yazıldı, hata içerebilir</span>
                 </div>
               </div>
             </div>
           </div>
         </article>
 
+        <!--gorsel-->
         <article class="card ozellik reveal">
           <div>
             <p class="tag">/koruma filtre · görsel</p>
@@ -516,11 +597,18 @@
             </div>
           </div>
         </article>
+        <!--/gorsel-->
       </div>
 
-      <p class="not reveal"><b>Yapay zekâ yanılabilir;</b> Voyager bunu her cevabın altında belirtir. <code>/sor</code> soruları, <code>/ozetle</code> ile özetlenen mesajlar ve denetlenen görseller Google'ın Gemini hizmetine gönderilir. Kanal özetini ve görsel denetimini her sunucu kendisi açar; kapalıyken hiçbir şey gönderilmez.</p>
+      <!--icerik-->
+      <p class="not reveal"><b>Yapay zekâ yanılabilir;</b> Voyager bunu her cevabın altında belirtir. <code>/sor</code> soruları, <code>/ozetle</code> ile özetlenen mesajlar ve denetlenen görseller Google'ın Gemini hizmetine gönderilir. Kanal özetini ve görsel denetimini her sunucu kendisi açar; kapalıyken hiçbir şey gönderilmez. Ayrıntısı: <a class="yan-link satir-ici" href="/gizlilik">Gizlilik</a>.</p>
+      <!--/icerik-->
+      <!--icerik-yok-->
+      <p class="not reveal"><b>Yapay zekâ yanılabilir;</b> Voyager bunu her cevabın altında belirtir. <code>/sor</code> soruları Google'ın Gemini hizmetine gönderilir; kişisel bilgi yazma. Ayrıntısı: <a class="yan-link satir-ici" href="/gizlilik">Gizlilik</a>.</p>
+      <!--/icerik-yok-->
     </div>
   </section>
+  <!--/yz-->
 
   <section id="kur">
     <div class="sahne">
@@ -584,13 +672,22 @@
           <h3>Moderasyon</h3>
           <p>Her işlem tek komut. Uyarılar birikince ceza kendiliğinden uygulanır.</p>
         </article>
+        <!--icerik-->
         <article class="card reveal">
           <p class="tag">/koruma filtre · kelime · alan</p>
           <h3>Otomatik koruma</h3>
           <p>Spam atan çalıntı hesabı susturur; küfürleri ve Discord ya da Steam taklidi sahte bağlantıları siler.</p>
         </article>
+        <!--/icerik-->
+        <!--icerik-yok-->
         <article class="card reveal">
-          <p class="tag">/kilit kapat · ac</p>
+          <p class="tag">/koruma filtre</p>
+          <h3>Otomatik koruma</h3>
+          <p>Kısa sürede birçok kanala yazan çalıntı hesabı yakalar: mesajlarını siler, hesabı susturur.</p>
+        </article>
+        <!--/icerik-yok-->
+        <article class="card reveal">
+          <p class="tag">/kilit baslat · bitir</p>
           <h3>Acil durum kilidi</h3>
           <p>Saldırı anında bütün sunucuyu tek komutla kilitle; sonra her kanal eski izinlerine döner.</p>
         </article>
@@ -662,15 +759,23 @@
             <div>
               <p class="ad">Voyager<small>UYGULAMA</small></p>
               <div class="embed">
-                <p class="baslik">📖 Voyager yardım</p>
-                <div class="alan"><span><b>Komut yazmana gerek yok.</b> Aşağıdan bir bölüm seç, sonra yapmak istediğin işi seç.</span></div>
+                <p class="baslik">Voyager · Yardım</p>
+                <div class="alan"><span><b>Komut yazmana gerek yok.</b> Aşağıdaki menüden bir bölüm seç, sonra yapmak istediğin işi seç.</span></div>
                 <div class="menu-ornek">
-                  <span>🚀 Başlangıç</span><span>🧭 Genel</span><span>🛡️ Moderasyon</span><span>🚨 Güvenlik</span><span>📣 Bildirimler</span><span>🎉 Topluluk</span><span>⚙️ Sunucu ayarları</span>
+                  <span>🚀 Başlangıç</span><span>📖 Nasıl yapılır?</span><span>🧭 Genel</span><span>🛡️ Moderasyon</span><span>🚨 Güvenlik</span><span>📣 Bildirimler</span><span>🎉 Topluluk</span><span>⚙️ Sunucu ayarları</span>
                 </div>
               </div>
             </div>
           </div>
         </div>
+      </article>
+
+      <article class="card komut-karti reveal" id="komut-listesi">
+        <p class="tag">{{KOMUT_SAYISI}} komut</p>
+        <h3>Komut listesi</h3>
+        <ul class="komut-listesi">
+{{KOMUT_LISTESI}}
+        </ul>
       </article>
     </div>
   </section>
@@ -684,7 +789,20 @@
         <li><b>2</b><span>/sunucukur</span> ya da <span>/ayarla</span> ile kur</li>
         <li><b>3</b>Gerisi için <span>/yardim</span></li>
       </ol>
-      <a class="btn btn-primary btn-large reveal" href="{{DAVET}}" rel="noopener">Sunucuna ekle</a>
+      <a class="btn btn-primary btn-large reveal" href="{{DAVET}}" rel="noopener">{{DAVET_YAZI}}</a>
+
+      <article class="card izinler reveal" id="izinler">
+        <h3>Hangi izinleri ister, neden?</h3>
+        <ul>
+          <li><b>Üyeleri at, yasakla, zaman aşımı uygula:</b> <code>/kick</code>, <code>/ban</code>, <code>/sustur</code> ve uyarı kurallarının cezaları için.</li>
+          <li><b>Rolleri ve kanalları yönet:</b> <code>/sunucukur</code>, rol menüleri, otomatik rol ve <code>/kilit</code> için.</li>
+          <li><b>Mesajları yönet:</b> koruma filtreleri ve <code>/temizle</code> mesaj silebilsin diye.</li>
+          <li><b>Mesaj gönder, geçmişi oku, denetim kaydını gör:</b> bildirimler, karşılama ve sunucu günlüğü için.</li>
+          <li><b>@everyone ve rolleri etiketle:</b> yalnızca sen açarsan, <code>/oyun</code> bildirimlerinde.</li>
+          <li><b>Ses ve konu izinleri:</b> <code>/kilit</code> bir izni ancak kendisinde de varsa kilitleyebilir.</li>
+        </ul>
+        <p><b>Yönetici (Administrator) izni istemez.</b> İstediği izinlerin hepsini Discord'un onay ekranında görürsün. Hangi verinin nerede durduğu: <a class="yan-link satir-ici" href="/gizlilik">Gizlilik</a>.</p>
+      </article>
     </div>
   </section>
 </main>
@@ -693,7 +811,12 @@
   <div class="container">
     <span>Voyager · <a href="https://helyosfer.me" rel="noopener">Helyosfer</a></span>
     <span>Arka plan animasyonu: <a href="https://svs.gsfc.nasa.gov/12656" rel="noopener">NASA's Goddard Space Flight Center/CI Lab</a></span>
-    <span><a href="https://github.com/Helyosfer/voyager-bot" rel="noopener">GitHub</a></span>
+    <nav aria-label="Alt bilgi">
+      <a href="/gizlilik">Gizlilik</a>
+      <a href="/gizlilik#sartlar">Kullanım şartları</a>
+      <a href="https://github.com/Helyosfer/voyager-bot/issues" rel="noopener">Destek</a>
+      <a href="https://github.com/Helyosfer/voyager-bot" rel="noopener">GitHub</a>
+    </nav>
   </div>
 </footer>
 <script src="/sahne.js" defer></script>

@@ -60,7 +60,8 @@ function panelAc({ izinler = tumYetkiler(), guildId = 'sunucu-1' } = {}) {
   const client = {
     komutlar: liste,
     user: { username: 'Voyager', displayAvatarURL: () => 'https://cdn.discordapp.com/avatar.png' },
-    application: { commands: { fetch: async () => new Collection() } },
+    // Yüklü komutların kimlikleri: panel, Entegrasyonlar kurallarını komut kimliğiyle arar
+    application: { id: 'uygulama', commands: { fetch: async () => new Collection(liste.map((k, ad) => [`id-${ad}`, { name: ad, id: `id-${ad}` }])) } },
   };
   const etkilesim = {
     cevaplar,
@@ -68,6 +69,11 @@ function panelAc({ izinler = tumYetkiler(), guildId = 'sunucu-1' } = {}) {
     toplayici,
     client,
     guildId,
+    // Sunucuda Entegrasyonlar'dan konmuş bir komut kısıtlaması yok
+    guild: guildId ? { id: guildId, commands: { permissions: { fetch: async () => new Collection() } } } : null,
+    member: { id: 'uye-1', roles: { cache: new Collection() } },
+    channelId: 'kanal-1',
+    channel: { id: 'kanal-1', isThread: () => false },
     memberPermissions: izinler,
     options: { getString: () => null },
     reply: async (m) => cevaplar.push(m),
@@ -86,6 +92,10 @@ async function bas(e, customId, { values, gonderim = null, izinler } = {}) {
     id: `secim-${Math.random()}`,
     user: { id: 'uye-1' },
     guildId: e.guildId,
+    guild: e.guild,
+    member: e.member,
+    channelId: e.channelId,
+    channel: e.channel,
     client: e.client,
     memberPermissions: izinler ?? e.memberPermissions,
     replied: false,
@@ -94,7 +104,7 @@ async function bas(e, customId, { values, gonderim = null, izinler } = {}) {
     showModal: async (m) => (sonuc.form = m.toJSON()),
     awaitModalSubmit: async ({ filter }) => {
       if (!gonderim) throw new Error('süre doldu');
-      const g = { customId: sonuc.form.custom_id, user: { id: 'uye-1' }, guildId: e.guildId, client: e.client, memberPermissions: secim.memberPermissions, reply: async (m) => sonuc.cevaplar.push(m), ...gonderim };
+      const g = { customId: sonuc.form.custom_id, user: { id: 'uye-1' }, guildId: e.guildId, guild: e.guild, member: e.member, channelId: e.channelId, channel: e.channel, client: e.client, memberPermissions: secim.memberPermissions, reply: async (m) => sonuc.cevaplar.push(m), ...gonderim };
       assert.ok(filter(g));
       return g;
     },
@@ -210,9 +220,9 @@ test('panel formu okuma: kullanıcı, rol sırası, seçim, evet/hayır ve sayı
 
 test('panel: komut gibi davranan etkileşim; seçenekler formdan, cevaplar asıl etkileşime', async () => {
   const asil = { deferred: false, reply: async function (m) { this.cevap = m; } };
-  const cozucu = panel.secenekCozucu({ grup: null, alt: 'kapat' }, new Map([['adet', 5]]));
+  const cozucu = panel.secenekCozucu({ grup: null, alt: 'baslat' }, new Map([['adet', 5]]));
   const sahte = panel.komutEtkilesimi(asil, 'kilit', cozucu);
-  assert.equal(sahte.options.getSubcommand(), 'kapat');
+  assert.equal(sahte.options.getSubcommand(), 'baslat');
   assert.equal(sahte.options.getInteger('adet'), 5);
   assert.equal(sahte.options.getString('sebep'), null);
   assert.throws(() => sahte.options.getUser('kullanici', true), /Zorunlu/);
@@ -224,44 +234,44 @@ test('panel: komut gibi davranan etkileşim; seçenekler formdan, cevaplar asıl
   assert.equal(asil.deferred, true);
 });
 
-test('/yardim paneli: Güvenlik bölümünde Kilitle ve Kilidi aç; kilitleme onay ister, sonra çalışır', async () => {
+test('/yardim paneli: Güvenlik bölümünde Sunucuyu kilitle ve Kilidi kaldır; kilitleme onay ister, sonra çalışır', async () => {
   const e = panelAc();
   await yardim.execute(e);
   const bolum = (await bas(e, 'yardim-bolum', { values: ['guvenlik'] })).guncel;
   const isler = islemMenusu(bolum).options.map((o) => o.value);
-  assert.ok(isler.includes('kilit kapat') && isler.includes('kilit ac'));
-  assert.equal(islemMenusu(bolum).options.find((o) => o.value === 'kilit kapat').label, 'Kilitle');
+  assert.ok(isler.includes('kilit baslat') && isler.includes('kilit bitir'));
+  assert.equal(islemMenusu(bolum).options.find((o) => o.value === 'kilit baslat').label, 'Sunucuyu kilitle');
   assert.ok(islemMenusu(bolum).options.every((o) => !o.default), 'işlem menüsünde seçili değer kalmaz');
 
   // /kilit sayfasının altında iki düğme
   const sayfa = (await bas(e, 'yardim-komut', { values: ['kilit'] })).guncel;
   const [kilitle, ac] = dugmeler(sayfa);
-  assert.equal(kilitle.custom_id, 'yardim-calistir:kilit kapat');
+  assert.equal(kilitle.custom_id, 'yardim-calistir:kilit baslat');
   assert.equal(kilitle.style, ButtonStyle.Danger);
-  assert.equal(ac.custom_id, 'yardim-calistir:kilit ac');
+  assert.equal(ac.custom_id, 'yardim-calistir:kilit bitir');
 
   // Kilitle: önce onay; komut çalışmaz
   const onay = (await bas(e, kilitle.custom_id)).guncel;
   assert.match(onay.content, /Emin misin/);
-  assert.deepEqual(dugmeler(onay).map((d) => d.custom_id), ['yardim-onay:kilit kapat', 'yardim-vazgec']);
+  assert.deepEqual(dugmeler(onay).map((d) => d.custom_id), ['yardim-onay:kilit baslat', 'yardim-vazgec']);
   assert.equal(e.cagrilar.length, 0);
   // Vazgeç: düğmeler geri gelir
   const vazgec = (await bas(e, 'yardim-vazgec')).guncel;
-  assert.equal(dugmeler(vazgec)[0].custom_id, 'yardim-calistir:kilit kapat');
+  assert.equal(dugmeler(vazgec)[0].custom_id, 'yardim-calistir:kilit baslat');
 
-  // Onaylanınca /kilit kapat çalışır; panel yeniden çizilir (onay kalkar, işlem menüsü sıfırlanır)
+  // Onaylanınca /kilit baslat çalışır; panel yeniden çizilir (onay kalkar, işlem menüsü sıfırlanır)
   const onceki = islemMenusu(vazgec).custom_id;
-  const calisma = await bas(e, 'yardim-onay:kilit kapat');
+  const calisma = await bas(e, 'yardim-onay:kilit baslat');
   assert.equal(e.cagrilar.length, 1);
   assert.equal(e.cagrilar[0].ad, 'kilit');
-  assert.equal(e.cagrilar[0].etkilesim.options.getSubcommand(), 'kapat');
+  assert.equal(e.cagrilar[0].etkilesim.options.getSubcommand(), 'baslat');
   assert.equal(calisma.cevaplar[0].content, 'kilit çalıştı');
   assert.equal(sonPanel(e).content, null);
   assert.notEqual(islemMenusu(sonPanel(e)).custom_id, onceki);
 
-  // Kilidi aç onaysız, menüden seçilince hemen çalışır
-  await bas(e, 'yardim-islem:9', { values: ['kilit ac'] });
-  assert.equal(e.cagrilar[1].etkilesim.options.getSubcommand(), 'ac');
+  // Kilidi kaldır onaysız, menüden seçilince hemen çalışır
+  await bas(e, 'yardim-islem:9', { values: ['kilit bitir'] });
+  assert.equal(e.cagrilar[1].etkilesim.options.getSubcommand(), 'bitir');
 });
 
 test('/yardim paneli: seçenekli işlem form açar; gönderilen değerlerle komut çalışır', async () => {
@@ -320,8 +330,8 @@ test('/yardim paneli: yetkisi olmayan işlemi göremez ve uydurma düğmeyle de 
   const uye = panelAc({ izinler: new PermissionsBitField() });
   await yardim.execute(uye);
   const genel = (await bas(uye, 'yardim-bolum', { values: ['genel'] })).guncel;
-  assert.deepEqual(islemMenusu(genel).options.map((o) => o.value), ['sor', 'ozetle', 'hatirlat']);
-  for (const uydurma of ['yardim-calistir:ban', 'yardim-onay:kilit kapat', 'yardim-bos:oyun ayar', 'yardim-calistir:yardim', 'yardim-calistir:sunucular liste']) {
+  assert.deepEqual(islemMenusu(genel).options.map((o) => o.value), ['sor', 'ozetle', 'hatirlat kur', 'hatirlat liste', 'hatirlat iptal']);
+  for (const uydurma of ['yardim-calistir:ban', 'yardim-onay:kilit baslat', 'yardim-bos:oyun ayar', 'yardim-calistir:yardim', 'yardim-calistir:sunucular liste']) {
     await bas(uye, uydurma);
   }
   assert.equal(uye.cagrilar.length, 0);

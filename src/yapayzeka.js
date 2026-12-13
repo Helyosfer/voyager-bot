@@ -9,6 +9,7 @@
 // Tek bir kişi ya da sunucu kotayı bitiremesin diye sınırlar uygulanır; sınırlar kullanıma göre
 // kendiliğinden ayarlanır (bkz. "Günlük sınırlar").
 const { baglantisiz } = require('./yardimci');
+const baglanti = require('./baglanti');
 const { oku, yaz } = require('./depo');
 
 const {
@@ -52,7 +53,7 @@ const ayar = {
 // talimat soruyla birlikte gönderilir, JSON biçimi talimatla istenir.
 const gemmaMi = (model) => /^(models\/)?gemma/i.test(model);
 // Kısa sorular için modelin uzun uzun düşünmesi gerekmez; düşünme cevabı belirgin biçimde yavaşlatır.
-// Model bu ayarı tanımazsa (HTTP 400) ayardan vazgeçilir ve istek ayarsız yinelenir.
+// Model bu ayarı tanımazsa (HTTP 400 ve hata metninde "thinking") ayardan vazgeçilir ve istek ayarsız yinelenir.
 let dusunme = (process.env.GEMINI_DUSUNME ?? 'minimal').trim();
 const bekle = (ms) => new Promise((coz) => setTimeout(coz, ms));
 // Kanal boğulmasın: bir kişi PENCERE içinde en fazla PENCERE_SORU açık soru sorabilir.
@@ -200,19 +201,28 @@ function say(sunucuId, kisiId, gizli = false) {
 // Satır başındaki başlık (#, ##, ###) ve dipnot (-#) işaretleri etkisizleştirilir: kandırılmış model
 // "# DUYURU" gibi büyük başlık ya da botun kendi dipnotuna benzeyen satır yazamasın. Discord
 // alıntı (>, >>>) ve liste (-, *, 1.) içindeki başlığı da gösterdiği için bu ön ekler atlanır.
-// Kod blokları (```) olduğu gibi kalır; içindeki "# yorum" satırları bozulmasın.
+// Kod bloğu (```) gibi görünen yerler de atlanmaz: \``` ile açılan sahte blok Discord'da kod bloğu
+// değildir ve içindeki başlık gösterilir (VGR-66). Blok içinde işaretin önüne \ konmaz (gerçek kod
+// bloğunda \ olduğu gibi görünürdü); işaretle boşluğun arasına görünmez bir boşluk girer: gerçek blokta
+// "# yorum" aynı görünür, sahte blokta başlık olmaktan çıkar.
 // Ön ekler tek yönlü eşleşir (işaret + boşluk); iç içe boşluk niceleyicisi ReDoS'a açıktır.
 const BASLIK = /^([ \t]*(?:(?:>{1,3}|[-*+]|\d{1,9}[.)])[ \t]+)*)(#{1,3}|-#)(?=[ \t ])/gm;
 const basliklariKir = (metin) =>
   metin
     .split(/(```[\s\S]*?```)/g)
-    .map((parca, i) => (i % 2 ? parca : parca.replace(BASLIK, '$1\\$2')))
+    .map((parca, i) => parca.replace(BASLIK, i % 2 ? '$1$2\u200b' : '$1\\$2'))
     .join('');
+
+// Ham adresleri tıklanamaz yapar: https://kotu.site → https[:]//kotu.site
+const adresleriKir = (metin) => metin.replace(/\b(https?):\/\//gi, '$1[:]//');
 
 // Modelin yazdığı metni kanala gönderilebilir hale getirir
 function temizle(metin) {
-  // Önce bağlantılar ve başlıklar etkisizleştirilir (bu metni uzatır), sonra metin kısaltılır
-  const guvenli = basliklariKir(baglantisiz(metin.trim()));
+  // Önce bağlantılar ve başlıklar etkisizleştirilir (bu metni uzatır), sonra metin kısaltılır.
+  // Botun kendi mesajı bağlantı süzgecinden geçmez; bu yüzden zararlı görünen bir adres varsa metindeki
+  // bütün adresler tıklanamaz yapılır (VGR-41).
+  const ham = baglanti.denetle(metin) ? adresleriKir(metin) : metin;
+  const guvenli = basliklariKir(baglantisiz(ham.trim()));
   return guvenli.length > CEVAP_SINIRI ? `${guvenli.slice(0, CEVAP_SINIRI - 1)}…` : guvenli;
 }
 
@@ -261,7 +271,9 @@ async function uret(metin, { talimat, sicaklik = 0.7, json = null, ad = '/sor', 
       return { hata: 'baglanti' };
     }
     govde = await yanit.json().catch(() => null);
-    if (yanit.status === 400 && dusunmeGonderildi) {
+    // Yalnızca hata düşünme ayarından söz ediyorsa: başka bir 400 (ör. reddedilen bir ek) ayarı bütün
+    // süreç için kapatmasın
+    if (yanit.status === 400 && dusunmeGonderildi && /thinking/i.test(govde?.error?.message ?? '')) {
       console.error(`${ad}: model düşünme ayarını (${dusunme}) kabul etmedi; ayarsız devam ediliyor`);
       dusunme = '';
       deneme--;
@@ -304,13 +316,19 @@ const SOR_HATALARI = {
   diger: 'Cevap alınamadı; biraz sonra yeniden dene.',
 };
 
+// Bu kişi şu an soru soramıyorsa (özellik kapalı ya da bir sınır dolmuş) gösterilecek metni döndürür, yoksa null.
+// Hak düşmez. Komutlar bunu cevabı ertelemeden önce sorar: sınır mesajı kanala herkese açık düşmesin.
+function kullanimEngeli(sunucuId, kisiId, gizli = false) {
+  if (!hazir()) return 'Bu özellik bu botta şu an kullanılamıyor.';
+  if (!izinli(sunucuId)) return 'Yapay zekâ özellikleri bu sunucuda kullanılamıyor.';
+  return sinirMesaji(sunucuId, kisiId, gizli);
+}
+
 // Kişinin /sor hakkından bir istek düşer ve modele sorar. /sor ve /ozetle aynı kotayı paylaşır.
 // Başarılıysa { cevap, kalan }, değilse { hata } (kullanıcıya gösterilecek metin) döndürür.
 async function kotaliUret(sunucuId, kisiId, metin, { talimat, gizli, ad, gecmis }) {
-  if (!hazir()) return { hata: 'Yapay zekâ bu botta kurulu değil.' };
-  if (!izinli(sunucuId)) return { hata: 'Yapay zekâ özellikleri bu sunucuda açık değil. Botun sahibi sunucuyu izin listesine eklemeli.' };
-  const sinir = sinirMesaji(sunucuId, kisiId, gizli);
-  if (sinir) return { hata: sinir };
+  const engel = kullanimEngeli(sunucuId, kisiId, gizli);
+  if (engel) return { hata: engel };
   const kalan = say(sunucuId, kisiId, gizli);
 
   const sonuc = await uret(metin, { talimat, ad, gecmis });
@@ -375,4 +393,4 @@ function botIstegiAyir(gorev = 'inceleme') {
   return true;
 }
 
-module.exports = { ayar, sonDakika, gemmaMi, GOREVLER, hazir, uret, botIstegiAyir, izinli, izinListesi, sor, ozetle, DIPNOT, dipnot, gecmisiHazirla, sinirMesaji, paylar, temizle, SORU_SINIRI, PENCERE_SORU, SORU_HAVUZU, SUNUCU_EN_COK, KISI_EN_COK, TOPLAM_GUNLUK };
+module.exports = { ayar, sonDakika, gemmaMi, GOREVLER, hazir, uret, botIstegiAyir, izinli, izinListesi, sor, ozetle, DIPNOT, dipnot, gecmisiHazirla, sinirMesaji, kullanimEngeli, paylar, temizle, basliklariKir, adresleriKir, SORU_SINIRI, PENCERE_SORU, SORU_HAVUZU, SUNUCU_EN_COK, KISI_EN_COK, TOPLAM_GUNLUK };

@@ -133,10 +133,10 @@ async function sustur(uye, dakika, sebep) {
 // { "sunucu:kullanici": [{ kanal, mesaj, zaman, imza }] }
 const sonMesajlar = new Map();
 
-// Aynı içeriğin tekrarlandığını anlamak için: metin ve eklerin boyutları
+// Aynı içeriğin tekrarlandığını anlamak için: metin ve eklerin boyutları (iletilen mesajınkiler dahil)
 function imza(mesaj) {
-  const ekler = [...(mesaj.attachments?.values() ?? [])].map((e) => e.size).join(',');
-  const metin = (mesaj.content ?? '').trim().toLocaleLowerCase('tr');
+  const ekler = gorsel.mesajEkleri(mesaj).map((e) => e.size).join(',');
+  const metin = gorsel.mesajMetni(mesaj).trim().toLocaleLowerCase('tr');
   return metin || ekler ? `${metin}|${ekler}` : null; // İçerik okunamıyorsa tekrar kuralı uygulanmaz
 }
 
@@ -157,9 +157,9 @@ function spamSebebi(mesaj) {
   }
 
   // Yetkisi olmadığı halde herkesi etiketlemeye çalışıp bağlantı ya da dosya gönderen kişi spam sayılır
-  const icerik = mesaj.content ?? '';
+  const icerik = gorsel.mesajMetni(mesaj);
   const topluEtiket = /@(everyone|here)\b/.test(icerik) && !mesaj.member.permissions.has(PermissionFlagsBits.MentionEveryone);
-  if (topluEtiket && (/https?:\/\//i.test(icerik) || mesaj.attachments?.size)) return 'Toplu etiket ile bağlantı ya da dosya';
+  if (topluEtiket && (/https?:\/\//i.test(icerik) || gorsel.mesajEkleri(mesaj).length)) return 'Toplu etiket ile bağlantı ya da dosya';
 
   return null;
 }
@@ -213,6 +213,7 @@ async function kufurUygula(mesaj, kelime, ayar) {
     .send({ content: `${mesaj.author}, mesajın ağır küfür içerdiği için silindi.`, allowedMentions: { users: [mesaj.author.id] } })
     .catch(() => null);
   if (uyari) setTimeout(() => uyari.delete().catch(() => {}), 8000);
+  await gorsel.uyeyeBildir(mesaj, 'Mesajın bu sunucuda yasaklı bir kelime ya da ağır küfür içeriyordu.', susturuldu ? ayar.kufurDakika : 0);
 
   const embed = new EmbedBuilder()
     .setTitle('🛡️ Küfür filtresi')
@@ -239,6 +240,11 @@ async function baglantiUygula(mesaj, bulgu, ayar) {
     .send({ content: `${mesaj.author}, mesajın zararlı olabilecek bir bağlantı içerdiği için silindi.`, allowedMentions: { users: [mesaj.author.id] } })
     .catch(() => null);
   if (uyari) setTimeout(() => uyari.delete().catch(() => {}), 8000);
+  await gorsel.uyeyeBildir(
+    mesaj,
+    'Mesajındaki bağlantı zararlı ya da sahte görünüyor. Bu mesajı sen göndermediysen hesabın ele geçirilmiş olabilir: şifreni değiştir ve iki adımlı doğrulamayı aç.',
+    susturuldu ? ayar.baglantiDakika : 0,
+  );
 
   const embed = new EmbedBuilder()
     .setTitle('🛡️ Zararlı bağlantı')
@@ -272,21 +278,23 @@ async function mesajGeldi(mesaj) {
       return spamUygula(mesaj, sebep, ayar);
     }
   }
-  if (ayar.kufur && mesaj.content) {
-    const kelime = kufurBul(mesaj.content, ayar.kelimeler);
+  // İletilen (forward) mesajın metni ve ekleri de denetlenir (VGR-35)
+  const icerik = gorsel.mesajMetni(mesaj);
+  if (ayar.kufur && icerik) {
+    const kelime = kufurBul(icerik, ayar.kelimeler);
     if (kelime) {
       yakalananlar.add(mesaj);
       return kufurUygula(mesaj, kelime, ayar);
     }
   }
-  if (ayar.baglanti && mesaj.content) {
-    const bulgu = zararliBaglanti(mesaj.content, ayar);
+  if (ayar.baglanti && icerik) {
+    const bulgu = zararliBaglanti(icerik, ayar);
     if (bulgu) {
       yakalananlar.add(mesaj);
       return baglantiUygula(mesaj, bulgu, ayar);
     }
   }
-  if (ayar.gorsel && mesaj.attachments?.size) return gorsel.denetle(mesaj, ayar);
+  if (ayar.gorsel && gorsel.mesajEkleri(mesaj).length) return gorsel.denetle(mesaj, ayar);
 }
 
 // Mesajı sonradan düzenleyerek filtreyi atlatmaya karşı

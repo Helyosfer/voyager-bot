@@ -25,7 +25,7 @@ const komutlar = new Map(
 const altKomutlar = (ad) => (komutlar.get(ad).options ?? []).filter((o) => o.type === 1 || o.type === 2).map((o) => o.name);
 
 const SAYFA = fs.readFileSync(path.join(__dirname, '..', 'src', 'site', 'index.html'), 'utf8');
-// Kart etiketleri: "/kilit kapat · ac", "/ban · /kick · /sustur" gibi
+// Kart etiketleri: "/kilit baslat · bitir", "/ban · /kick · /sustur" gibi
 const ETIKETLER = [...SAYFA.matchAll(/<p class="tag">([^<]*)<\/p>/g)].map((m) => m[1]);
 // Satır içi anılanlar: <code>/sor</code>, adımlardaki <span>/ayarla</span>
 const SATIR_ICI = [...SAYFA.matchAll(/<(?:code|span)[^>]*>\/([a-z]+)<\/(?:code|span)>/g)].map((m) => m[1]);

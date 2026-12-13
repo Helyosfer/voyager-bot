@@ -4,10 +4,11 @@
 // Önemli fırsatlar (popüler ya da yeni çıkmış ve ilgi gören oyunlar) bulunduğu anda, resimli
 // kartla ve yapay zekâ incelemesiyle gönderilir. Diğerleri birikir ve OZET_ARALIGI'nda bir
 // toplu liste olarak gönderilir.
-const { EmbedBuilder, PermissionFlagsBits, embedLength, escapeMarkdown } = require('discord.js');
+const { EmbedBuilder, PermissionFlagsBits, embedLength } = require('discord.js');
 const { oku, yaz, ayarlariGetir } = require('./depo');
 const inceleme = require('./inceleme');
 const { agHatasi } = require('./ag');
+const { baglantisiz, duzAd } = require('./yardimci');
 
 const KONTROL_ARALIGI = 15 * 60_000;
 const OZET_ARALIGI = 3 * 60 * 60_000; // Önemli olmayan fırsatlar en fazla bu sıklıkta toplu gönderilir
@@ -159,7 +160,9 @@ async function epicIndirimleri() {
     const sayfa = o.offerMappings?.[0]?.pageSlug ?? o.catalogNs?.mappings?.[0]?.pageSlug ?? o.productSlug;
     // Yalnızca ana oyunlar: DLC, ek paket ve özel sürümler listeyi doldurmasın
     if (o.offerType !== 'BASE_GAME') continue;
-    if (!sayfa || !(f.originalPrice > 0) || f.discountPrice >= f.originalPrice) continue;
+    // Sayfa adı dışarıdan gelir: adres [ad](adres) yazımını bozamasın diye httpAdresi'nden geçer
+    const url = sayfa && httpAdresi(`https://store.epicgames.com/tr/p/${sayfa}`);
+    if (!url || !(f.originalPrice > 0) || f.discountPrice >= f.originalPrice) continue;
     const bitis = Date.parse(o.price.lineOffers?.[0]?.appliedRules?.[0]?.endDate);
     sonuc.push({
       anahtar: `${o.id}:${Number.isNaN(bitis) ? 0 : bitis}`,
@@ -169,7 +172,7 @@ async function epicIndirimleri() {
       yeni: f.fmtPrice.discountPrice,
       bitis: Number.isNaN(bitis) ? null : bitis,
       resim: httpAdresi(o.keyImages?.find((r) => r.type === 'OfferImageWide')?.url ?? o.keyImages?.[0]?.url),
-      url: `https://store.epicgames.com/tr/p/${sayfa}`,
+      url,
     });
   }
   return sonuc.sort((a, b) => b.yuzde - a.yuzde);
@@ -295,7 +298,7 @@ function bedavaEmbed(o) {
     .setColor(0x57f287)
     .addFields({ name: 'Platform', value: o.platformlar.join(', '), inline: true })
     .setFooter({ text: 'Kaynak: GamerPower' });
-  if (o.aciklama) embed.setDescription(kisalt(o.aciklama, 300));
+  if (o.aciklama) embed.setDescription(baglantisiz(kisalt(o.aciklama, 300)));
   if (o.deger) embed.addFields({ name: 'Fiyat', value: `~~${o.deger}~~ Bedava`, inline: true });
   if (o.bitis) embed.addFields({ name: 'Bitiş', value: zaman(o.bitis), inline: true });
   if (o.resim) embed.setImage(o.resim);
@@ -306,7 +309,8 @@ function bedavaSatiri(o) {
   const fiyat = o.deger ? `~~${o.deger}~~ **Bedava**` : '**Bedava**';
   const bitis = o.bitis ? ` · bitiş: ${zaman(o.bitis)}` : '';
   const platform = o.platformlar.filter((p) => p !== 'PC').join(', ') || 'PC';
-  return `[${escapeMarkdown(o.ad)}](${o.url}) · ${platform} · ${fiyat}${bitis}`;
+  // Oyun adı dışarıdan gelir: duzAd, adın [yazı](adres) biçiminde kendi bağlantısını kurmasını da engeller
+  return `[${duzAd(o.ad)}](${o.url}) · ${platform} · ${fiyat}${bitis}`;
 }
 
 const fiyatMetni = (t) => `**-%${t.yuzde}** ~~${t.eski}~~ **${t.yeni}**`;
@@ -335,11 +339,11 @@ function indirimSatiri(oyun) {
   const metin = (t) => `${fiyatMetni(t)}${t.bitis ? ` · bitiş: ${zaman(t.bitis)}` : ''}`;
   if (oyun.teklifler.length === 1) {
     const t = oyun.teklifler[0];
-    return `[${escapeMarkdown(oyun.ad)}](${t.url}) · ${INDIRIM_MAGAZALARI[t.magaza].ad} · ${metin(t)}`;
+    return `[${duzAd(oyun.ad)}](${t.url}) · ${INDIRIM_MAGAZALARI[t.magaza].ad} · ${metin(t)}`;
   }
   // Aynı oyun birden fazla mağazada indirimdeyse tek satırda toplanır
   const teklifler = oyun.teklifler.map((t) => `[${INDIRIM_MAGAZALARI[t.magaza].ad}](${t.url}) ${metin(t)}`);
-  return `**${escapeMarkdown(oyun.ad)}** · ${teklifler.join(' · ')}`;
+  return `**${duzAd(oyun.ad)}** · ${teklifler.join(' · ')}`;
 }
 
 // Satırları, açıklama sınırını (4096 karakter) aşmayacak şekilde bir ya da daha fazla liste kartına böler
@@ -586,5 +590,5 @@ function baslat(client) {
 module.exports = {
   baslat, kontrolEt, simdiGonder, ayarCoz, MAGAZALAR, INDIRIM_SECENEKLERI, OZET_ARALIGI, EVERYONE_ARALIGI,
   // Yalnızca testler kullanır
-  httpAdresi, sunucuyuIsle,
+  httpAdresi, sunucuyuIsle, bedavaEmbed, bedavaSatiri, indirimSatiri, epicIndirimleri,
 };

@@ -15,22 +15,26 @@ const GOREVLER = [
     adimlar: [
       '{sor} yaz, `soru` kutusuna sorunu yaz ve gönder. Cevap kanala gelir.',
       'Konuşmayı sürdürmek için cevaba Discord\'da **Yanıtla** de ve yeni sorunu yaz; bot önceki soru ve cevapları hatırlar.',
-      'Cevabı yalnızca senin görmeni istersen `gizli:True` ekle.',
+      'Cevabı yalnızca senin görmeni istersen `gizli` seçeneğinde **True**\'yu seç.',
     ],
-    ipuclari: ['Günlük soru hakkın her cevabın altında yazar.', 'Cevaplar yanlış olabilir; önemli konularda kaynağından doğrula.'],
+    ipuclari: ['O gün kalan soru hakkın her cevabın altında yazar.', 'Cevaplar yanlış olabilir; önemli konularda kaynağından doğrula.'],
   },
   {
     id: 'hatirlat',
     simge: '⏰',
     ad: 'Kendine hatırlatıcı kur',
-    adimlar: ['{hatirlat} yaz; `dakika` kutusuna kaç dakika sonra, `mesaj` kutusuna neyi hatırlatacağını yaz.', 'Süre dolunca bot bu kanalda seni etiketleyerek hatırlatır.'],
-    ipuclari: ['1 gün = 1440 dakika. En fazla 7 gün sonrası ve aynı anda 5 hatırlatıcı.'],
+    adimlar: [
+      '{hatirlat kur} yaz; `sure` kutusuna ne kadar sonra (ör. `45dk`, `2sa`, `1g 3sa`), `mesaj` kutusuna neyi hatırlatacağını yaz.',
+      'Süre dolunca bot bu kanalda seni etiketleyerek hatırlatır.',
+      'Bekleyen hatırlatıcılarını {hatirlat liste} gösterir; {hatirlat iptal} ile listedeki numarasını vererek iptal edersin.',
+    ],
+    ipuclari: ['Yalnızca sayı yazarsan dakika sayılır. En fazla 7 gün sonrası ve aynı anda 5 hatırlatıcı.'],
   },
   {
     id: 'ozetle',
     simge: '📝',
     ad: 'Kaçırdığın konuşmayı özetlet',
-    adimlar: ['Özetini istediğin kanalda {ozetle} yaz.', 'İstersen `adet` ile kaç mesajın özetleneceğini seç (varsayılan 50).', 'Özet yalnızca sana görünür; kanalla paylaşmak için `paylas:True`.'],
+    adimlar: ['Özetini istediğin kanalda {ozetle} yaz.', 'İstersen `adet` ile kaç mesajın özetleneceğini seç (varsayılan 50).', 'Özet yalnızca sana görünür; kanalla paylaşmak için `paylas` seçeneğinde **True**\'yu seç.'],
     ipuclari: ['Sunucuda bir yöneticinin özetlemeyi açmış olması gerekir.'],
   },
   {
@@ -57,7 +61,7 @@ const GOREVLER = [
   {
     id: 'gunluk',
     simge: '📋',
-    ad: 'Günlük (log) kanalını kur',
+    ad: 'Log kanalını kur',
     adimlar: [
       'Yalnızca yetkililerin gördüğü bir kanal aç (ör. #mod-log).',
       '{ayarla gunluk} yaz ve `kanal` seçeneğinde o kanalı seç.',
@@ -69,7 +73,7 @@ const GOREVLER = [
     id: 'hosgeldin',
     simge: '👋',
     ad: 'Yeni gelenleri karşıla, otomatik rol ver',
-    adimlar: ['{ayarla hosgeldin} yaz; `kanal` ile karşılama kanalını, `oto-rol` ile yeni gelene verilecek rolü seç.', 'Voyager rolünün, verilecek rolün üstünde olduğundan emin ol.'],
+    adimlar: ['{ayarla hosgeldin} yaz; `kanal` ile karşılama kanalını, `oto-rol` ile yeni gelene verilecek rolü seç.', 'İstersen `mesaj` ile kendi karşılama metnini yaz (yeni üyenin adı, sunucunun adı ve üye sayısı için yer tutucular komut ayrıntısında); `test` seçeneğinde **True**\'yu seçip nasıl görüneceğine bak.', 'Voyager rolünün, verilecek rolün üstünde olduğundan emin ol.'],
     ipuclari: ['Yönetim yetkisi taşıyan bir rol oto rol yapılamaz.'],
   },
   {
@@ -82,7 +86,7 @@ const GOREVLER = [
       'Dolandırıcılık resimlerine karşı `tur:Dolandırıcılık görseli` filtresini aç (yapay zekâ gerekir).',
       'Hepsini {koruma goster} ile kontrol et. Yanlış alarm veren bir siteyi {koruma alan} ile izin listesine ekle.',
     ],
-    ipuclari: ['Mesajları Yönet yetkisi olanlar korumadan muaftır.', 'Olanları görmek için bir günlük kanalı seç.'],
+    ipuclari: ['Mesajları Yönet yetkisi olanlar korumadan muaftır.', 'Olanları görmek için bir log kanalı seç.'],
   },
   {
     id: 'uyari',
@@ -118,7 +122,7 @@ const GOREVLER = [
       'Bildirimlerin geleceği kanalda {yayin ekle} yaz; `platform` ve `yayinci` (kanal adı ya da adresi) seç. Kanal seçilmemişse bildirimler bu kanala gelir.',
       'Yayın başlayınca herkesin değil, isteyenlerin etiketlenmesi için bir rol oluştur (ör. @Yayın Bildirimi) ve {yayin ayar} ile `rol` seç.',
       'Birden fazla yayıncı varsa her birine kendi rolünü verebilirsin: `ekle` sırasında `rol`, sonradan {yayin ayar} ile `yayinci` + `rol`.',
-      'Her şeyin çalıştığını {yayin ayar} ile `test:True` vererek dene.',
+      'Her şeyin çalıştığını {yayin ayar} komutunun `test` seçeneğinde **True**\'yu seçerek dene.',
     ],
     ipuclari: ['Twitch ve Kick anında, YouTube 1-3 dakika içinde bildirir.'],
   },
@@ -143,7 +147,7 @@ const GOREVLER = [
     adimlar: [
       'Seçilecek rolleri oluştur (bildirim rolleri, oyunlar, ilgi alanları…). Voyager rolü bunların üstünde olmalı.',
       'Menünün duracağı kanalda {rolmenu} yaz; `baslik` ve `rol1`, `rol2`… seç.',
-      'Üyeler düğmeye basarak rolü alır, yeniden basarak bırakır. Yalnızca bir seçim istiyorsan `tek-secim:True`.',
+      'Üyeler düğmeye basarak rolü alır, yeniden basarak bırakır. Yalnızca bir seçim istiyorsan `tek-secim` seçeneğinde **True**\'yu seç.',
     ],
     ipuclari: ['Menüyü kaldırmak için mesajı silmen yeterli.'],
   },
@@ -170,11 +174,11 @@ const GOREVLER = [
     simge: '🔒',
     ad: 'Saldırı anında sunucuyu kilitle',
     adimlar: [
-      '{kilit kapat} yaz: bütün kanallar kilitlenir, sunucu sahibi dışında kimse yazamaz ve sese giremez.',
+      '{kilit baslat} yaz: bütün kanallar kilitlenir, yöneticiler dışında kimse yazamaz ve sese giremez.',
       'Sunucu Ayarları → Davetler bölümünden davetleri duraklat; kötü niyetli hesapları at ya da yasakla.',
-      'Ortalık durulunca {kilit ac}: her kanal kilitten önceki izinlerine döner.',
+      'Ortalık durulunca {kilit bitir}: her kanal kilitten önceki izinlerine döner.',
     ],
-    ipuclari: ['Kilitliyken sunucuya eklenen botlar kendiliğinden atılır.'],
+    ipuclari: ['Kilitliyken sunucuya eklenen botlar kendiliğinden atılır.', 'Yönetici yetkisi olan roller kilitten etkilenmez; hesabı ele geçirilmiş bir yönetici varsa rolünü elle al.'],
   },
 ];
 
@@ -183,14 +187,14 @@ const BASLANGIC = {
   yonetici: [
     '**Voyager rolünü yukarı taşı.** Sunucu Ayarları → Roller: Voyager, yöneteceği rollerin üstünde olmalı.',
     '**Boş sunucu mu?** {sunucukur} ile amacına uyan şablonu kur; kanallar, roller, bildirimler ve temel koruma kendiliğinden ayarlanır.',
-    '**Hazır sunucu mu?** {ayarla gunluk} ile günlük kanalını, {ayarla hosgeldin} ile karşılamayı ayarla.',
+    '**Hazır sunucu mu?** {ayarla gunluk} ile log kanalını, {ayarla hosgeldin} ile karşılamayı ayarla.',
     '**Korumayı aç:** {koruma filtre} ile spam ve zararlı bağlantı filtrelerini aç.',
     '**Bildirimler:** {oyun ayar}, {yayin ekle}, {haber ekle}. Her birinde yalnızca kanalı seçmen yeter, gerisi varsayılanla gelir.',
     'Takıldığın her şey için aşağıdaki **Nasıl yapılır?** rehberlerine bak.',
   ],
   uye: [
     '{sor} ile yapay zekâya soru sor; cevaba **Yanıtla** diyerek konuşmayı sürdür.',
-    '{hatirlat} ile kendine hatırlatıcı kur.',
+    '{hatirlat kur} ile kendine hatırlatıcı kur.',
     '{seviye goster} ile seviyene, {seviye siralama} ile sıralamaya bak.',
     'Bir komutun ne yaptığını görmek için bölümlerden birini seç ya da `/yardim komut:` yaz.',
   ],

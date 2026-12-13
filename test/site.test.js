@@ -41,7 +41,9 @@ test('sayfa: rehber ve komut sayıları bottan hesaplanır', () => {
 
 test('sayfa: yalnızca kurulu yayın platformları anlatılır', () => {
   platformlarla(['kick', 'youtube'], (sayfa) => {
-    assert.ok(!/Twitch/.test(sayfa), 'Twitch kurulu değilken sayfada geçmemeli');
+    // Komut listesi dışında: oradaki /yayin açıklaması botun Discord'da gösterdiği açıklamadır
+    const liste = /<ul class="komut-listesi">[\s\S]*?<\/ul>/;
+    assert.ok(!/Twitch/.test(sayfa.replace(liste, '')), 'Twitch kurulu değilken sayfada geçmemeli');
     assert.ok(sayfa.includes('/yayin · Kick · YouTube'));
     assert.ok(sayfa.includes("Kick'te anında, YouTube'da birkaç dakika içinde."));
   });

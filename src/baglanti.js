@@ -115,12 +115,35 @@ function alanSebebi(alan) {
 // Metindeki tıklanabilir bağlantılar. Dönen her öğe: { adres, alan, kullanici, gorunen }
 // gorunen: [yazı](adres) biçiminde gizli bağlantının görünen yazısı
 const ADRES = /https?:\/\/[^\s<>"'`)\]]+/gi;
-const GIZLI = /\[([^\]]{1,200})\]\(\s*<?(https?:\/\/[^\s)>]+)>?\s*\)/gi;
+// Gizli bağlantının hedefi: "](" ve ardından (isteğe bağlı boşluk ve "<" ile) gelen adres
+const GIZLI_HEDEF = /\]\(\s*<?(?=https?:\/\/)/gi;
+const GORUNEN_SINIRI = 200;
+
+// "](" öncesindeki görünen yazı: kapanan köşeli parantezin eşi geriye doğru aranır (iç içe [] sayılır)
+function gorunenYazi(metin, kapanis) {
+  let derinlik = 0;
+  for (let i = kapanis - 1; i >= 0 && kapanis - i <= GORUNEN_SINIRI + 1; i--) {
+    if (metin[i] === ']') derinlik++;
+    else if (metin[i] === '[' && derinlik-- === 0) return metin.slice(i + 1, kapanis) || null;
+  }
+  // Eşi bulunamadı: görünen yazıda fazladan bir "]" var ([discord.com/gift]](kotu.site)). Discord bunu yine
+  // bağlantı olarak gösterebildiği için en yakın "[" görünen yazının başı sayılır; yoksa denetim atlanırdı.
+  const bas = metin.lastIndexOf('[', kapanis - 1);
+  return bas >= 0 && kapanis - bas <= GORUNEN_SINIRI + 1 ? metin.slice(bas + 1, kapanis) || null : null;
+}
+
 function baglantilar(metin) {
+  // Gizli bağlantılar adresin metindeki KONUMUYLA eşleştirilir. Adresin yazımı karşılaştırılmaz: hedefte
+  // tırnak, ters tırnak ya da "]" olunca iki ayrı düzenli ifadenin yakaladığı adres farklı olur ve
+  // "görünen ile gidilen farklı" kuralı atlatılırdı (VGR-34).
   const gorunenler = new Map();
-  for (const [, gorunen, adres] of metin.matchAll(GIZLI)) gorunenler.set(adres, gorunen);
+  for (const e of metin.matchAll(GIZLI_HEDEF)) {
+    const gorunen = gorunenYazi(metin, e.index);
+    if (gorunen) gorunenler.set(e.index + e[0].length, gorunen);
+  }
   const sonuc = [];
-  for (const [adres] of metin.matchAll(ADRES)) {
+  for (const e of metin.matchAll(ADRES)) {
+    const adres = e[0];
     let url;
     try {
       url = new URL(adres);
@@ -129,7 +152,15 @@ function baglantilar(metin) {
     }
     const alan = url.hostname.toLowerCase().replace(/\.$/, '');
     if (!alan) continue;
-    sonuc.push({ adres, alan, kullanici: decodeURIComponent(url.username), gorunen: gorunenler.get(adres) ?? null });
+    // Bozuk kodlanmış kullanıcı adı ("https://%@x") URIError fırlatır; tek bir adres bütün mesajın
+    // denetimini durdurmasın diye ham hali kullanılır (VGR-33)
+    let kullanici = url.username;
+    try {
+      kullanici = decodeURIComponent(kullanici);
+    } catch {
+      // Ham hali kalır
+    }
+    sonuc.push({ adres, alan, kullanici, gorunen: gorunenler.get(e.index) ?? null });
   }
   return sonuc;
 }
@@ -141,10 +172,19 @@ const ALAN_YAZISI = /(?:[a-z0-9-]+\.)+[a-z]{2,}/i;
 // ile başlamıyorsa uzantı bilinen bir uzantı olmalı.
 const BILINEN_UZANTI = new Set(['com', 'net', 'org', 'gg', 'gift', 'tv', 'io', 'me', 'co', 'ru', 'xyz', 'site', 'link', 'app', 'tr']);
 function gorunenAlan(yazi) {
-  const eslesme = yazi.trim().match(/^(https?:\/\/)?(www\.)?((?:[a-z0-9-]+\.)+([a-z]{2,}))(?:[/?#]\S*)?$/i);
-  if (!eslesme) return null;
-  const [, sema, www, alan, uzanti] = eslesme;
-  return sema || www || BILINEN_UZANTI.has(uzanti.toLowerCase()) ? alan.toLowerCase() : null;
+  // Görünen yazıdaki biçimlendirme (**kalın**, `kod`, ||spoiler||, iç içe []) ve görünmez karakterler
+  // Discord'da görünmez; adres onlarsız karşılaştırılır (VGR-34)
+  // görünmez; adres onlarsız karşılaştırılır (VGR-34). Köşeli parantez boşluğa çevrilir: "discord.com]x"
+  // gibi bir yazıda alan adı "discord.comx"e dönüşmesin. Görünen yazının herhangi bir sözcüğü adres gibiyse
+  // o alınır ("Nitro: discord.com/gift" de yanıltıcıdır).
+  const sade = yazi.replace(/[\[\]]/g, ' ').replace(/[*_~`|\\\u200b-\u200d\u2060\ufeff]/g, '').trim();
+  for (const sozcuk of sade.split(/\s+/)) {
+    const eslesme = sozcuk.match(/^(https?:\/\/)?(www\.)?((?:[a-z0-9-]+\.)+([a-z]{2,}))(?:[/?#]\S*)?$/i);
+    if (!eslesme) continue;
+    const [, sema, www, alan, uzanti] = eslesme;
+    if (sema || www || BILINEN_UZANTI.has(uzanti.toLowerCase())) return alan.toLowerCase();
+  }
+  return null;
 }
 const wwwsuz = (alan) => alan.replace(/^www\./, '');
 const ayniSite = (a, b) => a === b || a.endsWith(`.${b}`) || b.endsWith(`.${a}`);
@@ -153,19 +193,30 @@ const ayniSite = (a, b) => a === b || a.endsWith(`.${b}`) || b.endsWith(`.${a}`)
 // secenekler: { kisaltici: bool, engel: [alan], izin: [alan] }
 function denetle(metin, { kisaltici = false, engel = [], izin = [] } = {}) {
   for (const b of baglantilar(metin)) {
-    if (altAlanMi(b.alan, izin)) continue;
-    if (altAlanMi(b.alan, engel)) return { alan: b.alan, sebep: 'Sunucunun engellediği alan' };
-    // https://discord.com@kotu.site: tarayıcı kotu.site'ye gider
-    if (ALAN_YAZISI.test(b.kullanici)) return { alan: b.alan, sebep: 'Başka bir sitenin adını gizleyen bağlantı' };
-    // [discord.com](https://kotu.site): görünen adresle gidilen adres farklı
-    const gorunen = b.gorunen && gorunenAlan(b.gorunen);
-    if (gorunen && !ayniSite(wwwsuz(gorunen), wwwsuz(b.alan))) {
-      return { alan: b.alan, sebep: `Görünen adresle (${gorunen}) gittiği adres farklı bağlantı` };
+    // Her adres ayrı denetlenir: birinin beklenmedik hatası ötekilerin denetimini durdurmaz (VGR-33)
+    try {
+      const bulgu = adresiDenetle(b, { kisaltici, engel, izin });
+      if (bulgu) return bulgu;
+    } catch (hata) {
+      console.error('Bağlantı denetlenemedi:', hata.message);
     }
-    const sebep = alanSebebi(b.alan);
-    if (sebep) return { alan: b.alan, sebep };
-    if (kisaltici && altAlanMi(b.alan, KISALTICILAR)) return { alan: b.alan, sebep: 'Kısaltılmış bağlantı (gittiği yer görünmüyor)' };
   }
+  return null;
+}
+
+function adresiDenetle(b, { kisaltici, engel, izin }) {
+  if (altAlanMi(b.alan, izin)) return null;
+  if (altAlanMi(b.alan, engel)) return { alan: b.alan, sebep: 'Sunucunun engellediği alan' };
+  // https://discord.com@kotu.site: tarayıcı kotu.site'ye gider
+  if (ALAN_YAZISI.test(b.kullanici)) return { alan: b.alan, sebep: 'Başka bir sitenin adını gizleyen bağlantı' };
+  // [discord.com](https://kotu.site): görünen adresle gidilen adres farklı
+  const gorunen = b.gorunen && gorunenAlan(b.gorunen);
+  if (gorunen && !ayniSite(wwwsuz(gorunen), wwwsuz(b.alan))) {
+    return { alan: b.alan, sebep: `Görünen adresle (${gorunen}) gittiği adres farklı bağlantı` };
+  }
+  const sebep = alanSebebi(b.alan);
+  if (sebep) return { alan: b.alan, sebep };
+  if (kisaltici && altAlanMi(b.alan, KISALTICILAR)) return { alan: b.alan, sebep: 'Kısaltılmış bağlantı (gittiği yer görünmüyor)' };
   return null;
 }
 

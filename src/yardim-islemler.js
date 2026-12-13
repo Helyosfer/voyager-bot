@@ -1,6 +1,8 @@
-// /yardim panelindeki işlemlerin adları: bölümün "Ne yapmak istiyorsun?" menüsünde ve komut sayfasının
+// /yardim panelindeki işlemlerin adları: bölümün "Hemen yap" menüsünde ve komut sayfasının
 // altındaki düğmelerde bu adlar görünür. Anahtar "komut" ya da "komut alt" biçimindedir.
 //
+// yetki: komutun kendi yetkisi dışında bu alt komutun ayrıca istediği yetki (ör. 'ManageGuild'). Yetkisi
+//   olmayan üyeye işlem gösterilmez; uydurma bir düğmeyle de çalıştırılamaz.
 // tehlikeli: geri alınması zor işlem; düğmesi kırmızı olur. Seçeneği yoksa (doğrudan çalışıyorsa)
 //   çalıştırmadan önce bir kez onay sorulur. Seçeneği olanlarda formu doldurup göndermek onay sayılır.
 //
@@ -10,13 +12,15 @@ module.exports = {
   // --- Genel ---
   sor: { simge: '💬', ad: 'Yapay zekâya soru sor' },
   ozetle: { simge: '📝', ad: 'Kanalı özetle' },
-  hatirlat: { simge: '⏰', ad: 'Hatırlatıcı kur' },
+  'hatirlat kur': { simge: '⏰', ad: 'Hatırlatıcı kur' },
+  'hatirlat liste': { simge: '🗒️', ad: 'Hatırlatıcılarını gör' },
+  'hatirlat iptal': { simge: '✖️', ad: 'Hatırlatıcı iptal et' },
 
   // --- Moderasyon ---
   'uyari ver': { simge: '⚠️', ad: 'Uyarı ver' },
-  'uyari liste': { simge: '📋', ad: 'Uyarılarına bak' },
+  'uyari liste': { simge: '📋', ad: 'Üyenin uyarılarını gör' },
   'uyari sil': { simge: '🗑️', ad: 'Uyarı sil' },
-  'uyari kural': { simge: '⚙️', ad: 'Otomatik uyarı kuralları' },
+  'uyari kural': { simge: '⚙️', ad: 'Otomatik uyarı kuralları', yetki: 'ManageGuild' },
   sustur: { simge: '🔇', ad: 'Sustur / susturmayı kaldır' },
   kick: { simge: '👢', ad: 'Sunucudan at', tehlikeli: true },
   ban: { simge: '🔨', ad: 'Yasakla', tehlikeli: true },
@@ -28,8 +32,8 @@ module.exports = {
   'koruma kelime': { simge: '🤬', ad: 'Yasaklı kelime ekle / çıkar' },
   'koruma alan': { simge: '🔗', ad: 'Bağlantı alanı engelle / izin ver' },
   'koruma goster': { simge: '📋', ad: 'Koruma ayarlarını gör' },
-  'kilit kapat': { simge: '🔒', ad: 'Kilitle', tehlikeli: true },
-  'kilit ac': { simge: '🔓', ad: 'Kilidi aç' },
+  'kilit baslat': { simge: '🔒', ad: 'Sunucuyu kilitle', tehlikeli: true },
+  'kilit bitir': { simge: '🔓', ad: 'Kilidi kaldır' },
 
   // --- Bildirimler ---
   'oyun ayar': { simge: '🎮', ad: 'Oyun fırsatı ayarları' },
@@ -45,11 +49,11 @@ module.exports = {
   'instagram cikar': { simge: '➖', ad: 'Instagram hesabı çıkar' },
 
   // --- Topluluk ---
-  'seviye goster': { simge: '📊', ad: 'Seviyeye bak' },
+  'seviye goster': { simge: '📊', ad: 'Seviyeni gör' },
   'seviye siralama': { simge: '🏆', ad: 'Seviye sıralaması' },
-  'seviye ayar': { simge: '⚙️', ad: 'Seviye sistemi ayarları' },
-  'seviye odul': { simge: '🎁', ad: 'Seviye ödül rolü' },
-  'seviye sifirla': { simge: '♻️', ad: 'Seviyeyi sıfırla', tehlikeli: true },
+  'seviye ayar': { simge: '⚙️', ad: 'Seviye sistemi ayarları', yetki: 'ManageGuild' },
+  'seviye odul': { simge: '🎁', ad: 'Seviye ödül rolü', yetki: 'ManageGuild' },
+  'seviye sifirla': { simge: '♻️', ad: 'Seviyeyi sıfırla', yetki: 'ManageGuild', tehlikeli: true },
   'cekilis baslat': { simge: '🎉', ad: 'Çekiliş başlat' },
   'cekilis bitir': { simge: '🏁', ad: 'Çekilişi hemen bitir' },
   'cekilis yeniden': { simge: '🔁', ad: 'Kazananı yeniden çek' },
@@ -57,10 +61,10 @@ module.exports = {
   rolmenu: { simge: '🎭', ad: 'Rol menüsü kur' },
 
   // --- Sunucu ayarları ---
-  'ayarla gunluk': { simge: '📜', ad: 'Günlük (log) kanalı' },
+  'ayarla gunluk': { simge: '📜', ad: 'Log kanalı' },
   'ayarla hosgeldin': { simge: '👋', ad: 'Hoş geldin mesajı ve oto rol' },
   'ayarla ozet': { simge: '📝', ad: 'Kanal özetini aç / kapat' },
-  'ayarla goster': { simge: '📋', ad: 'Sunucu ayarlarını gör' },
+  'ayarla goster': { simge: '📋', ad: 'Genel bakış ve eksik izinler' },
   'ayarla sifirla': { simge: '♻️', ad: 'Bir ayarı sıfırla', tehlikeli: true },
   sunucukur: { simge: '🏗️', ad: 'Hazır sunucu kurulumu' },
   sunucusil: { simge: '🧹', ad: 'Kurulumu sil', tehlikeli: true },

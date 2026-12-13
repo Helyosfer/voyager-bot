@@ -22,8 +22,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # 24: kur.sh'ın sunucuya kurduğu sürüm. Diğerleri: desteği süren LTS sürümleri.
-        node: [20, 22, 24]
+        # 24: kur.sh'ın sunucuya kurduğu sürüm. 22: desteklenen en eski sürüm (package.json, engines).
+        # 26: en yeni LTS. Node 20'nin desteği 30 Nisan 2026'da bitti.
+        node: [22, 24, 26]
     steps:
       # Eylemler etiketle değil commit özetiyle sabitlenir; Dependabot güncel tutar
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -38,10 +39,33 @@ jobs:
         run: npm test
       - name: Sözdizimi
         run: |
-          for f in src/*.js src/commands/*.js src/yayin/*.js test/*.js; do node --check "$f"; done
-          bash -n kur.sh
-          bash -n vps/erisim-kur.sh
-          bash -n vps/gonder.sh
+          # src/site/*.js tarayıcıda çalışır, testler yüklemez; sözdizimi burada denetlenir
+          for f in src/*.js src/commands/*.js src/yayin/*.js src/site/*.js test/*.js; do node --check "$f"; done
+          # Sunucuda root olarak çalışan betikler dahil bütün kabuk betikleri (vps/voyager-guncelle.sh,
+          # vps/voyager-yedek.sh de buradadır)
+          for f in kur.sh vps/*.sh; do bash -n "$f"; done
+
+  kabuk:
+    name: Kabuk betikleri (ShellCheck)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # ShellCheck GitHub'ın Ubuntu çalıştırıcılarında kuruludur. Uyarı ve hata düzeyi adımı kırar;
+      # bilgi ve biçem notları (ör. SC2086) kırmaz.
+      - name: ShellCheck
+        run: |
+          shellcheck --version
+          shellcheck --shell=bash --severity=warning kur.sh vps/*.sh
+      # Betikler sunucuya Windows'tan da gönderilir: CRLF satır sonu root betiklerini bozar
+      - name: Satır sonları
+        run: |
+          if grep -l $'\r' kur.sh vps/*.sh; then
+            echo "Yukarıdaki betiklerde CRLF satır sonu var (.gitattributes: *.sh text eol=lf)."
+            exit 1
+          fi
 
   denetim:
     name: Bağımlılık denetimi

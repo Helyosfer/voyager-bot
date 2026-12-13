@@ -4,3 +4,11 @@ data/
 vps/.hedef
 .claude/settings.local.json
 vps/film/kaynak-4k.m4v
+# Ortama özel .env kopyaları (.env.yedek, .env.local ...) gizli değer taşır; yalnızca örnek dosya repoda durur
+.env.*
+!.env.example
+# Yarım kalmış indirmeler (vps/film-hazirla.sh)
+*.yarim
+# film-hazirla.sh çıktıyı çalıştırıldığı klasöre yazar; depodaki kopya yalnızca vps/film/ altındadır
+/film.mp4
+/film.jpg

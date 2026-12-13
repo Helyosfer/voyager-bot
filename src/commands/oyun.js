@@ -52,7 +52,12 @@ function firsatAyarlari(interaction) {
   const indirim = secim('indirim');
   const indirimMagaza = secim('indirim-magaza');
   const yuzde = interaction.options.getInteger('en-az-yuzde');
-  const everyone = secim('everyone');
+  let everyone = secim('everyone');
+  // Kendisi @everyone atamayan biri bunu bot üzerinden de açamaz (etiketEngeli'nin @everyone karşılığı)
+  if (everyone === 'acik' && !interaction.memberPermissions?.has(PermissionFlagsBits.MentionEveryone)) {
+    satirlar.push('❌ @everyone bildirimini açmak için senin de **@everyone, @here ve Tüm Rollerden Bahset** yetkin olmalı. Bu ayar değişmedi.');
+    everyone = null;
+  }
 
   if (bedava) ayarKaydet(sunucuId, 'oyunBedava', bedava === 'acik');
   if (bedavaMagaza) ayarKaydet(sunucuId, 'oyunMagaza', bedavaMagaza);

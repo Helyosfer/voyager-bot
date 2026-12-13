@@ -1,2 +1,8 @@
 * text=auto
 *.sh text eol=lf
+# İkili dosyalar: satır sonu dönüşümü ve metin karşılaştırması yapılmaz
+*.mp4 binary
+*.jpg binary
+*.m4v binary
+# Not: film.mp4'ün her sürümü (~10 MB) git geçmişinde kalır (şu an ~31 MB). Geçmiş yeniden yazılmadı; film
+# bir daha değişecekse sürüm eki (GitHub Releases) ya da Git LFS olarak tutulması önerilir (DENETIM_2026-12, VGR-79).

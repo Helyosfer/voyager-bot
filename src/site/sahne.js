@@ -2,14 +2,16 @@
 //  - Giriş: kaydırdıkça "Voyager" başlığı büyüyerek kaybolur.
 //  - Her bölümün başlığı ekranda durur, kaydırdıkça kelime kelime yanar; sonra açıklaması gelir.
 //  - Kartlar ekrana girince sırayla açılır; /sunucukur sayıları sıfırdan sayar.
-// Hareket azaltılınca ve kısa ekranlarda sahneler sabitlenmez, her şey düz akar.
+// Hareket azaltılınca, kısa ekranlarda ve telefonlarda sahneler sabitlenmez, her şey düz akar.
+// Menü bağlantısıyla (#komutlar gibi) gelinen sahne, yazıları açılmış haliyle gösterilir.
 // Görünümü index.html'de, "Sahneler" başlığının altında.
 (() => {
   const kok = document.documentElement;
   kok.classList.add('js');
 
   // DÜZENLE: sahnelerin kapalı olacağı durumlar
-  const duzAkis = matchMedia('(prefers-reduced-motion: reduce), (max-height: 520px), (max-width: 760px) and (max-height: 680px)');
+  // Dar ekranda (telefon) beş sahne sayfayı ~16 ekran boyu yapıyordu; orada bölümler düz akar
+  const duzAkis = matchMedia('(prefers-reduced-motion: reduce), (max-height: 520px), (max-width: 760px)');
   const azHareket = matchMedia('(prefers-reduced-motion: reduce)');
 
   // Başlıkları kelimelere böl: her kelime <span class="k" style="--i:n">; <code> gibi öğeler tek kelime sayılır
@@ -82,6 +84,48 @@
   addEventListener('scroll', iste, { passive: true });
   addEventListener('resize', iste);
   kip();
+
+  // Bağlantıyla gelinen sahne: bölümün başında sahne henüz başlamamıştır (başlık soluk, açıklama görünmez).
+  // Onun yerine sahnenin bittiği yere gidilir: başlık ve açıklama tam görünür, kartlar bir kaydırma aşağıda.
+  // DÜZENLE: gidilecek ilerleme (açıklama --p ≈ 0.79'da tam görünür)
+  const VARIS = 0.9;
+  const hedefSahne = (kimlik) => {
+    let hedef = null;
+    try {
+      hedef = kimlik ? document.getElementById(decodeURIComponent(kimlik)) : null;
+    } catch {
+      // Bozuk kodlanmış adres parçası
+    }
+    return hedef?.matches('section') ? hedef.querySelector(':scope > .sahne') : null;
+  };
+  // yalnizcaBasinda: ziyaretçi sahnenin başından uzaklaşmışsa (kendi kaydırdıysa) dokunma
+  const sahneyeGit = (sahne, { yumusak = false, yalnizcaBasinda = false } = {}) => {
+    if (!sahne || !kok.classList.contains('sahneli')) return false;
+    const kutu = sahne.getBoundingClientRect();
+    const yol = (kutu.height - innerHeight) * VARIS;
+    if (yalnizcaBasinda && (kutu.top > 90 || -kutu.top >= yol)) return false;
+    scrollTo({ top: scrollY + kutu.top + yol, behavior: yumusak ? 'smooth' : 'instant' });
+    return true;
+  };
+  addEventListener('click', (olay) => {
+    const baglanti = olay.target.closest?.('a[href^="#"]');
+    if (!baglanti || olay.defaultPrevented || olay.button || olay.metaKey || olay.ctrlKey || olay.shiftKey || olay.altKey) return;
+    const kimlik = baglanti.getAttribute('href').slice(1);
+    const sahne = hedefSahne(kimlik);
+    if (!sahneyeGit(sahne, { yumusak: true })) return; // sahne değilse ya da sahneler kapalıysa tarayıcı kendi iner
+    olay.preventDefault();
+    history.pushState(null, '', `#${kimlik}`);
+    // Klavyeyle gezen için sıradaki odak bölümün içinden sürsün (tarayıcının bağlantıda kendi yaptığı)
+    const bolum = sahne.parentElement;
+    bolum.tabIndex = -1;
+    bolum.focus({ preventScroll: true });
+  });
+  // Adres çubuğundan, geri/ileri ile ya da sayfa #bölüm ile açılınca
+  addEventListener('hashchange', () => sahneyeGit(hedefSahne(location.hash.slice(1))));
+  const acilis = () => sahneyeGit(hedefSahne(location.hash.slice(1)), { yalnizcaBasinda: true });
+  acilis();
+  // Tarayıcı sayfa tam yüklenince bölümün başına bir kez daha inebilir
+  if (document.readyState !== 'complete') addEventListener('load', acilis, { once: true });
 
   // Sayılar: 0'dan hedefe, yavaşlayarak
   const say = (b) => {

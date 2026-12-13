@@ -1,10 +1,11 @@
-const { SlashCommandBuilder, PermissionFlagsBits, InteractionContextType, EmbedBuilder, MessageFlags } = require('discord.js');
+const { SlashCommandBuilder, PermissionFlagsBits, InteractionContextType, EmbedBuilder, MessageFlags, RESTJSONErrorCodes } = require('discord.js');
 const { mudahaleEngeli, logGonder, sureMetni } = require('../yardimci');
+const { onayIste } = require('../onay');
 const uyari = require('../uyari');
 
 const RENK = 0xfee75c;
 const LISTE_SINIRI = 15; // /uyari liste en son bu kadar uyarıyı gösterir
-const SEBEP_SINIRI = 200; // Listede sebebin gösterilen en fazla uzunluğu (tamamı günlükte durur)
+const SEBEP_SINIRI = 200; // Listede sebebin gösterilen en fazla uzunluğu (tamamı log kanalında durur)
 
 const kullaniciSecenegi = (aciklama) => (o) => o.setName('kullanici').setDescription(aciklama).setRequired(true);
 
@@ -58,15 +59,17 @@ async function ver(interaction) {
   const kural = uyari.tetiklenen(interaction.guildId, sayi);
   const sonuc = kural ? await kuraliUygula(interaction, uye, kural) : null;
 
-  await interaction.editReply(
-    [
+  await interaction.editReply({
+    content: [
       `⚠️ **${hedef.tag}** uyarıldı (toplam ${sayi} uyarı). Sebep: ${sebep}`,
       sonuc && `🤖 Otomatik işlem (${uyari.kuralMetni(kural)}): ${sonuc}`,
       !ulasti && 'ℹ️ Üyeye özel mesaj gönderilemedi (özel mesajları kapalı olabilir).',
     ]
       .filter(Boolean)
       .join('\n'),
-  );
+    // Sebebi moderatör yazar; içindeki etiketler kimseye bildirim göndermesin
+    allowedMentions: { parse: [] },
+  });
   await logGonder(interaction.guild, {
     baslik: 'Üye uyarıldı',
     renk: RENK,
@@ -101,6 +104,15 @@ function liste(interaction) {
   return interaction.reply({ embeds: [embed], flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
 }
 
+// Uyarı silmede kim engellenir: kendisi, sunucu sahibi ve rolü kullananınkiyle aynı ya da daha yüksek olan
+function silmeEngeli(interaction, uye) {
+  if (uye.id === interaction.user.id) return 'Kendi uyarını silemezsin.';
+  if (uye.id === interaction.guild.ownerId) return 'Sunucu sahibinin uyarısı silinemez.';
+  if (interaction.user.id === interaction.guild.ownerId) return null;
+  if (interaction.member.roles.highest.comparePositionTo(uye.roles.highest) <= 0) return 'Bu üyenin rolü seninkiyle aynı veya daha yüksek.';
+  return null;
+}
+
 // Tek bir uyarıyı (numara) ya da bütün uyarıları (hepsi) siler
 async function sil(interaction) {
   const hedef = interaction.options.getUser('kullanici', true);
@@ -108,18 +120,38 @@ async function sil(interaction) {
   const hepsi = interaction.options.getBoolean('hepsi');
   const cevapla = (content) => interaction.reply({ content, flags: MessageFlags.Ephemeral });
   if (numara && hepsi) return cevapla('❌ Ya `numara` ver ya da `hepsi:True` seç; ikisi birden olmaz.');
+  if (!numara && !hepsi) return cevapla('❌ Hangi uyarı silinsin? `numara` ver (numaraları `/uyari liste` gösterir) ya da hepsini silmek için `hepsi:True` seç.');
+
+  // Uyarı silmek de bir moderasyon işlemidir: kimse kendi uyarısını ya da kendinden üst roldekinin uyarısını silemez.
+  // Kullanıcı yalnızca Discord "üye yok" derse sunucuda değil sayılır (ayrılmış birinin uyarıları silinebilir);
+  // başka bir hatada denetim atlanmaz (bkz. ban.js).
+  const uye = await interaction.guild.members
+    .fetch(hedef.id)
+    .catch((hata) => (hata.code === RESTJSONErrorCodes.UnknownMember ? null : Promise.reject(hata)));
+  // mudahaleEngeli'nin "botun rolü yetmiyor" denetimi burada geçerli değil: uyarı silmek üyeye bot üzerinden
+  // bir şey yapmaz, bu yüzden botun üstündeki bir üyenin uyarısı da silinebilir.
+  const engel = uye ? silmeEngeli(interaction, uye) : null;
+  if (engel) return cevapla(`❌ ${engel}`);
+
   if (hepsi) return temizle(interaction, hedef);
-  if (!numara) return cevapla('❌ Hangi uyarı silinsin? `numara` ver (numaraları `/uyari liste` gösterir) ya da hepsini silmek için `hepsi:True` seç.');
   const silinen = uyari.sil(interaction.guildId, hedef.id, numara);
   if (!silinen) return cevapla(`❌ **${hedef.tag}** için ${numara} numaralı uyarı yok. Numaraları \`/uyari liste\` gösterir.`);
   await cevapla(`🗑️ **${hedef.tag}** kişisinin ${numara}. uyarısı silindi.`);
   await logGonder(interaction.guild, { baslik: 'Uyarı silindi', renk: RENK, hedef, yetkili: interaction.user, sebep: silinen.sebep });
 }
 
+// Bütün uyarıları silmek geri alınamaz ve otomatik ceza kurallarının saydığı sayıyı sıfırlar; önce onay sorulur
 async function temizle(interaction, hedef) {
+  const bekleyen = uyari.uyarilar(interaction.guildId, hedef.id).length;
+  if (!bekleyen) return interaction.reply({ content: `✅ **${hedef.tag}** zaten hiç uyarı almamış.`, flags: MessageFlags.Ephemeral });
+  const secim = await onayIste(interaction, {
+    metin: `⚠️ **${hedef.tag}** kişisinin ${bekleyen} uyarısı kalıcı olarak silinecek ve otomatik ceza sayacı sıfırlanacak. Emin misin?`,
+    evet: `Evet, sil (${bekleyen} uyarı)`,
+  });
+  if (!secim) return;
+  // Onay beklenirken yeni uyarı eklenmiş ya da silinmiş olabilir; gerçekten silinen sayı yazılır
   const adet = uyari.temizle(interaction.guildId, hedef.id);
-  if (!adet) return interaction.reply({ content: `✅ **${hedef.tag}** zaten hiç uyarı almamış.`, flags: MessageFlags.Ephemeral });
-  await interaction.reply({ content: `🗑️ **${hedef.tag}** kişisinin ${adet} uyarısı silindi.`, flags: MessageFlags.Ephemeral });
+  await secim.update({ content: `🗑️ **${hedef.tag}** kişisinin ${adet} uyarısı silindi.`, components: [] });
   await logGonder(interaction.guild, {
     baslik: 'Uyarılar temizlendi',
     renk: RENK,
@@ -155,7 +187,7 @@ function kural(interaction) {
   return cevapla(
     [
       `✅ Kural kaydedildi: ${uyari.kuralMetni(yeni)}.`,
-      'Kural, üyenin uyarı sayısı tam bu sayıya geldiğinde bir kez uygulanır. Uyarıyı veren yetkili bu işlemi kendisi yapamıyorsa işlem uygulanmaz ve günlüğe yazılır.',
+      'Kural, üyenin uyarı sayısı tam bu sayıya geldiğinde bir kez uygulanır. Uyarıyı veren yetkili bu işlemi kendisi yapamıyorsa işlem uygulanmaz ve log kanalına yazılır.',
       interaction.guild.members.me.permissions.has(yetki) ? null : `⚠️ Bunun çalışması için bana ${izin} iznini ver.`,
     ]
       .filter(Boolean)
