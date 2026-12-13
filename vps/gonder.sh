@@ -3,6 +3,11 @@
 # Önce erisim-kur.sh ile VPS'te voyager-deploy kullanıcısı kurulmuş olmalı.
 # Hedef adres vps/.hedef dosyasından okunur (ör. voyager-deploy@203.0.113.5);
 # bu dosya repoya girmez.
+#
+# Sunucudaki anahtar "restrict" ile kısıtlıdır (erisim-kur.sh): pty ve yönlendirme yoktur. Aşağıdaki üç
+# komut (ssh ile tek komut, scp, sudo) pty istemez; buraya "ssh -t" ya da port yönlendirme eklenmemeli.
+# Bu betik yalnızca src/, package.json ve package-lock.json gönderir. vps/voyager-guncelle.sh ya da kur.sh
+# değiştiyse onlar buradan GİTMEZ: sunucuda yönetici hesabıyla erisim-kur.sh / kur.sh yeniden çalıştırılır.
 # Kullanım: bash vps/gonder.sh
 set -euo pipefail
 

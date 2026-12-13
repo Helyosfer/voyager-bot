@@ -31,21 +31,23 @@ module.exports = {
     ],
   },
   hatirlat: {
-    anlatim: 'Belirttiğin kadar dakika sonra bu kanalda seni etiketleyerek yazdığın şeyi hatırlatır. Bot yeniden başlasa da hatırlatıcın kaybolmaz.',
-    ornekler: ['/hatirlat dakika:30 mesaj:Çamaşırları as', '/hatirlat dakika:1440 mesaj:Yarınki toplantı'],
+    anlatim: 'Belirttiğin süre sonra bu kanalda seni etiketleyerek yazdığın şeyi hatırlatır. Bot yeniden başlasa da hatırlatıcın kaybolmaz. Bekleyen hatırlatıcılarını listeleyebilir ve iptal edebilirsin.',
+    ornekler: ['/hatirlat kur sure:30dk mesaj:Çamaşırları as', '/hatirlat kur sure:1g mesaj:Yarınki toplantı', '/hatirlat liste', '/hatirlat iptal numara:1'],
     notlar: [
-      'En fazla 7 gün (10080 dakika) sonrası için kurulabilir; aynı anda en fazla 5 hatırlatıcın olabilir.',
+      'Süre `45dk`, `2sa`, `1g 3sa` gibi yazılır; yalnızca sayı yazarsan dakika sayılır.',
+      'En fazla 7 gün sonrası için kurulabilir; aynı anda en fazla 5 hatırlatıcın olabilir.',
       'Hatırlatmada yalnızca sen etiketlenirsin; mesaja `@everyone` yazsan bile kimseye bildirim gitmez.',
       'O zamana kadar kanala yazma iznini kaybedersen ya da susturulursan hatırlatma gönderilmez.',
     ],
   },
   yardim: {
-    anlatim: 'Komutları bölüm bölüm gösterir. Bir bölüm seçtikten sonra ikinci menüden bir komut seçersen o komutun ayrıntılı sayfası açılır: ne işe yaradığı, seçenekleri, örnekleri ve bilmen gerekenler.',
+    anlatim:
+      'Komut paneli: bir bölüm seç, sonra **⚡ Hemen yap** menüsünden yapmak istediğin işi seç; gereken bilgiler form olarak sorulur, komut yazmana gerek kalmaz. Aynı sayfadaki komut menüsü, seçtiğin komutun ayrıntılı sayfasını açar: ne işe yaradığı, seçenekleri, örnekleri ve bilmen gerekenler. **🚀 Başlangıç** ilk adımları, **📖 Nasıl yapılır?** adım adım rehberleri gösterir.',
     ornekler: ['/yardim', '/yardim komut:ban'],
     notlar: [
-      'Yalnızca senin kullanabildiğin komutlar listelenir.',
+      'Yalnızca senin kullanabildiğin komutlar ve işlemler listelenir.',
       '`komut` seçeneğine yazmaya başlayınca Discord eşleşen komutları önerir.',
-      'Ana sayfanın altında botun Discord\'a gecikmesi yazar; bot yavaşsa önce ona bak.',
+      'Sunucuyu Yönet yetkin varsa ana sayfanın altında botun Discord\'a gecikmesi yazar; bot yavaşsa önce ona bak.',
     ],
   },
 
@@ -61,14 +63,15 @@ module.exports = {
       '/uyari sil kullanici:@Ali hepsi:True',
       '/uyari kural esik:3 islem:Sustur dakika:1440',
       '/uyari kural esik:5 islem:At',
+      '/uyari kural esik:5 kaldir:Bu eşikteki kuralı kaldır',
       '/uyari kural',
     ],
     notlar: [
       'Uyarılan üyeye sebebiyle birlikte özel mesaj gider.',
       'Kural, uyarı sayısı **tam** eşiğe geldiğinde bir kez uygulanır. En fazla 5 kural, üye başına en fazla 50 uyarı.',
-      '`/uyari kural` seçeneksiz yazılırsa kuralları listeler; `islem:Kuralı kaldır` o eşikteki kuralı siler.',
+      '`/uyari kural` seçeneksiz yazılırsa kuralları listeler; `esik` ile `kaldir:Bu eşikteki kuralı kaldır` o eşikteki kuralı siler.',
       'Kural yetki aşmaya yaramaz: uyarıyı veren kişi kuralın işlemini kendisi yapamıyorsa işlem uygulanmaz.',
-      'Kendinle aynı ya da daha yüksek roldeki birine uyarı veremezsin. Bütün işlemler günlüğe yazılır.',
+      'Kendinle aynı ya da daha yüksek roldeki birine uyarı veremezsin. Bütün işlemler log kanalına yazılır.',
     ],
   },
   sustur: {
@@ -84,7 +87,7 @@ module.exports = {
     anlatim: 'Bir üyeyi sunucudan atar. Atılan kişi bir davet bağlantısıyla yeniden katılabilir; kalıcı olarak uzaklaştırmak için `/ban` kullan.',
     ornekler: ['/kick kullanici:@Ali sebep:Kurallara uymuyor'],
     notlar: [
-      'Sebep, sunucunun denetim kaydına seninle birlikte yazılır ve günlük kanalına düşer.',
+      'Sebep, sunucunun denetim kaydına seninle birlikte yazılır ve log kanalına düşer.',
       'Kendinle aynı ya da daha yüksek roldeki birini atamazsın; botun rolü de üyenin rolünden yukarıda olmalı.',
     ],
   },
@@ -93,7 +96,7 @@ module.exports = {
     ornekler: ['/ban kullanici:@Ali sebep:Dolandırıcılık', '/ban kullanici:123456789012345678 sebep:Başka sunucuda taciz'],
     notlar: [
       'Yasağı kaldırmak için `/unban`.',
-      'Kendinle aynı ya da daha yüksek roldeki birini yasaklayamazsın. Sebep denetim kaydına ve günlüğe yazılır.',
+      'Kendinle aynı ya da daha yüksek roldeki birini yasaklayamazsın. Sebep denetim kaydına ve log kanalına yazılır.',
       'Kimlik almak için: Discord ayarlarında Geliştirici Modu\'nu aç, kişiye sağ tıkla → Kullanıcı ID\'sini Kopyala.',
     ],
   },
@@ -107,7 +110,7 @@ module.exports = {
     ornekler: ['/temizle adet:20'],
     notlar: [
       'Discord 14 günden eski mesajların toplu silinmesine izin vermez; bunlar atlanır ve cevapta kaç mesajın silindiği yazar.',
-      'Silme işlemi günlüğe kimin yaptığıyla birlikte yazılır.',
+      'Silme işlemi log kanalına kimin yaptığıyla birlikte yazılır.',
     ],
   },
 
@@ -129,19 +132,19 @@ module.exports = {
       '**Küfür:** yalnızca ağır küfürler yakalanır; `/koruma kelime` ile sunucuna özel kelime ekleyip çıkarabilirsin.',
       '`/koruma filtre` yalnızca türü seçerek yazılırsa bütün ayarları gösterir; `durum` vermeden yalnızca susturma süresini de değiştirebilirsin.',
       '**Bağlantı:** bağlantılar açılmaz, karar adresten verilir. Yanlış alarm olursa `alan` ile izin listesine ekle.',
-      '**Görsel:** resimler yapay zekâyla denetlenir ve Google\'a gönderilir; karar 30-70 saniye sürebilir. Yakalanan mesaj silinir, kanıtı günlüğe düşer.',
+      '**Görsel:** resimler yapay zekâyla denetlenir ve Google\'a gönderilir; karar 30-70 saniye sürebilir. Yakalanan mesaj silinir, kanıtı log kanalına düşer.',
     ],
   },
   kilit: {
     anlatim:
-      'Acil durum kilidi: bir saldırı ya da baskın anında `/kilit kapat` bütün kanalları tek komutla kilitler. Sunucu sahibi dışında kimse yazamaz, tepki ekleyemez, konu açamaz ve sesli kanala giremez. Her kanalın izinleri saklanır; `/kilit ac` hepsini kilitten önceki haline birebir döndürür.',
-    ornekler: ['/kilit kapat', '/kilit ac'],
+      'Acil durum kilidi: bir saldırı ya da baskın anında `/kilit baslat` bütün kanalları tek komutla kilitler. Yöneticiler dışında kimse yazamaz, tepki ekleyemez, konu açamaz ve sesli kanala giremez. Her kanalın izinleri saklanır; `/kilit bitir` hepsini kilitten önceki haline birebir döndürür.',
+    ornekler: ['/kilit baslat', '/kilit bitir'],
     notlar: [
-      'Saldırı anında hız önemli olduğu için komutla yazınca onay sorulmaz. `/yardim` panelindeki 🔒 Kilitle düğmesi yanlışlıkla basılmasın diye bir kez onay ister.',
+      'Saldırı anında hız önemli olduğu için komutla yazınca onay sorulmaz. `/yardim` panelindeki 🔒 Sunucuyu kilitle düğmesi yanlışlıkla basılmasın diye bir kez onay ister.',
       'Kilitliyken sunucuya eklenen botlar kendiliğinden atılır; yetki varsa sesli kanaldakiler çıkarılır.',
-      'Administrator izni olan roller Discord kuralı gereği kilitten etkilenmez.',
+      'Yönetici yetkisi olan roller Discord kuralı gereği kilitten etkilenmez.',
       'Bot bir izni ancak kendisinde de varsa kilitleyebilir; eksik kalanlar cevapta listelenir.',
-      'Açılamayan bir kanal olursa cevapta yazar; sorunu giderip `/kilit ac` komutunu yeniden çalıştırınca kalanlar açılır.',
+      'Açılamayan bir kanal olursa cevapta yazar; sorunu giderip `/kilit bitir` komutunu yeniden çalıştırınca kalanlar açılır.',
     ],
   },
 
@@ -151,15 +154,16 @@ module.exports = {
       'Bedava oyunları ve mağaza indirimlerini (Steam, Epic Games, GOG) Türkiye fiyatlarıyla seçtiğin kanala duyurur. Popüler oyunlardaki önemli fırsatlar yapay zekâ incelemesi ve puanıyla anında gelir; diğerleri 3 saatte bir tek liste halinde.',
     ornekler: [
       '/oyun ayar kanal:#oyun-fırsatları',
-      '/oyun ayar indirim:Açık indirim-magaza:Steam en-az-yuzde:75',
-      '/oyun ayar bedava-magaza:Tüm PC mağazaları',
+      '/oyun indirim durum:Açık magaza:Steam en-az-yuzde:75',
+      '/oyun bedava magaza:Tüm PC mağazaları',
       '/oyun ayar rol:@Oyuncular everyone:Açık',
       '/oyun ayar',
       '/oyun simdi',
     ],
     notlar: [
       'Bildirimler kanal seçilince başlar; varsayılan olarak hem bedava oyunlar hem en az %50 indirimler gelir. Yalnızca değiştirmek istediğin seçeneği ver, gerisi olduğu gibi kalır.',
-      '`/oyun ayar` seçeneksiz yazılırsa bütün ayarları gösterir. `kaldir` ile rol etiketlemesini kaldırabilir ya da bildirimleri kapatabilirsin.',
+      '`/oyun ayar` kanalı, rolü ve @everyone\'u; `/oyun bedava` ve `/oyun indirim` hangi fırsatların geleceğini ayarlar. Hepsi seçeneksiz yazılırsa bütün ayarları gösterir.',
+      '`/oyun ayar kaldir:` ile rol etiketlemesini kaldırabilir ya da bildirimleri kapatabilirsin.',
       'Kanal seçildiği anda yayında olanlar gönderilmez, yalnızca sonradan çıkanlar. Fırsatlar 15 dakikada bir kontrol edilir; `/oyun simdi` güncel fırsatları hemen gönderir (5 dakikada bir).',
       '`everyone` açıksa önemli fırsatlarda en fazla 6 saatte bir @everyone atılır; bot için @everyone etiketleme izni gerekir.',
     ],
@@ -171,15 +175,15 @@ module.exports = {
       '/yayin ekle platform:Kick yayinci:ornekyayinci rol:@Kick Yayınları',
       '/yayin ekle platform:YouTube yayinci:https://www.youtube.com/@kanal',
       '/yayin ayar kanal:#yayınlar rol:@Yayın Bildirimi',
-      '/yayin ayar yayinci:pqueen rol:@PQueen Hayranları',
+      '/yayin rol yayinci:pqueen rol:@PQueen Hayranları',
       '/yayin ayar test:True',
       '/yayin cikar yayinci:pqueen',
     ],
     notlar: [
       'Twitch ve Kick bildirimleri anında, YouTube bildirimleri 1-3 dakika içinde gelir.',
       'Kanal seçmeden ilk yayıncıyı eklersen komutu yazdığın kanal bildirim kanalı olur.',
-      '**Yayıncı başına rol:** `ekle` ya da `ayar yayinci:` ile bir yayıncıya kendi rolünü verirsen o yayına geçince genel rol yerine o rol etiketlenir. Üyeler bu rolleri rol menüsünden alırsa yalnızca sevdikleri yayıncılar için bildirim alır.',
-      'Sunucu başına en fazla 50 yayıncı. `ayar test:True` kanala örnek bir bildirim atar.',
+      '**Yayıncı başına rol:** `ekle` ya da `/yayin rol` ile bir yayıncıya kendi rolünü verirsen o yayına geçince genel rol yerine o rol etiketlenir. Üyeler bu rolleri rol menüsünden alırsa yalnızca sevdikleri yayıncılar için bildirim alır.',
+      'Sunucu başına en fazla 50 yayıncı. `ayar` alt komutunun `test` seçeneğinde **True**\'yu seçersen kanala örnek bir bildirim atılır.',
       'Bir platform bot sahibi tarafından kurulmamışsa o platformdan yayıncı eklenemez.',
       'Etiketlenecek rolü yalnızca o rolü kendisi de etiketleyebilen biri seçebilir.',
     ],
@@ -190,7 +194,7 @@ module.exports = {
       '/haber ekle adres:webtekno.com',
       '/haber ekle adres:oyungezer.com.tr rol:@Oyun Haberleri',
       '/haber ayar kanal:#haberler',
-      '/haber ayar kaynak:webtekno.com rol:@Teknoloji Haberleri',
+      '/haber rol kaynak:webtekno.com rol:@Teknoloji Haberleri',
       '/haber ayar',
       '/haber cikar kaynak:2',
     ],
@@ -204,9 +208,9 @@ module.exports = {
   },
   instagram: {
     anlatim: 'Seçtiğin Instagram hesaplarının yeni gönderilerini bir kanala duyurur.',
-    ornekler: ['/instagram ekle hesap:nasa', '/instagram ayar kanal:#instagram', '/instagram ayar hesap:nasa rol:@Uzay', '/instagram ayar test:True'],
+    ornekler: ['/instagram ekle hesap:nasa', '/instagram ayar kanal:#instagram', '/instagram rol hesap:nasa rol:@Uzay', '/instagram ayar test:True'],
     notlar: [
-      'Her hesaba kendi rolünü verebilirsin; o hesabın gönderilerinde genel rol yerine o rol etiketlenir.',
+      'Her hesaba `/instagram rol` ile kendi rolünü verebilirsin; o hesabın gönderilerinde genel rol yerine o rol etiketlenir.',
       'Yalnızca herkese açık **profesyonel** (işletme ya da içerik üreticisi) hesaplar takip edilebilir.',
       'Anında değildir: hesaplar yaklaşık 5 dakikada bir kontrol edilir. Sunucu başına en fazla 20 hesap.',
       'Bot sahibinin Meta bağlantısını kurmuş olması gerekir; kurulmamışsa komut görünmez.',
@@ -221,13 +225,13 @@ module.exports = {
     ornekler: [
       '/seviye ayar durum:Açık kanal:#seviye-duyuru',
       '/seviye odul seviye:10 rol:@Aktif Üye',
-      '/seviye odul seviye:10',
+      '/seviye odul seviye:10 kaldir:Bu seviyenin ödülünü kaldır',
       '/seviye goster kullanici:@Ali',
       '/seviye siralama',
     ],
     notlar: [
       'Her mesaj 15-25 XP kazandırır, ama dakikada en fazla bir kez; art arda yazmak XP kazandırmaz.',
-      'Seviye atlamak giderek zorlaşır (0→1: 100 XP, 9→10: 1.005 XP). En fazla 10 ödül rolü; `odul` komutunda rolü boş bırakırsan o seviyenin ödülü kaldırılır.',
+      'Seviye atlamak giderek zorlaşır (0→1: 100 XP, 9→10: 1.005 XP). En fazla 10 ödül rolü; bir seviyenin ödülünü `odul` komutunun `kaldir` seçeneği kaldırır.',
       'Otomatik korumanın sildiği mesajlar XP kazandırmaz. Sistem kapatılınca XP silinmez.',
     ],
   },
@@ -260,19 +264,21 @@ module.exports = {
 
   // --- Sunucu ayarları ---
   ayarla: {
-    anlatim: 'Botun sunucundaki temel ayarlarını yapar: olayların yazılacağı günlük (log) kanalı, hoş geldin kanalı, yeni gelenlere verilecek otomatik rol ve kanal özetleri.',
+    anlatim: 'Botun sunucundaki temel ayarlarını yapar: olayların yazılacağı log kanalı, hoş geldin kanalı, yeni gelenlere verilecek otomatik rol ve kanal özetleri.',
     ornekler: [
       '/ayarla gunluk kanal:#günlük',
       '/ayarla gunluk kategori:Ses kanalları (girme, çıkma, kanal değiştirme) durum:Kapalı',
       '/ayarla hosgeldin kanal:#hoş-geldin oto-rol:@Üye',
+      '/ayarla hosgeldin mesaj:Hoş geldin {uye}! {sunucu} artık {sayi} kişi. test:True',
+      '/ayarla hosgeldin kaldir:Oto rol',
       '/ayarla goster',
     ],
     notlar: [
       'Her alt komut seçeneksiz yazılırsa mevcut ayarları gösterir; yalnızca verdiğin seçenekler değişir.',
-      'Günlüğe yazılanlar kategorilere ayrılır (moderasyon, üyeler, mesajlar, ses, sunucu); hepsi varsayılan olarak açıktır. Kategori seçmeden `durum` verirsen hepsine uygulanır.',
+      'Log kanalına yazılanlar kategorilere ayrılır (moderasyon, üyeler, mesajlar, ses, sunucu); hepsi varsayılan olarak açıktır. Kategori seçmeden `durum` verirsen hepsine uygulanır.',
       'Oto rol yönetim yetkisi taşıyamaz ve botun rolünden aşağıda olmalı.',
-      '`/ayarla sifirla` bir ayarı kaldırır. `/ayarla ozet` ile `/ozetle` komutu bu sunucuda açılır.',
-      'Elle yapılan banların da günlükte görünmesi için botta Denetim Kaydını Görüntüle izni olmalı.',
+      'Bir ayarı kaldırmak için o alt komutun `kaldir` seçeneğini kullan (ör. `/ayarla gunluk kaldir:Log kanalı`). `/ayarla ozet` ile `/ozetle` komutu bu sunucuda açılır.',
+      'Elle yapılan banların da log kanalında görünmesi için botta Denetim Kaydını Görüntüle izni olmalı.',
     ],
   },
   sunucukur: {
@@ -281,10 +287,10 @@ module.exports = {
     ornekler: ['/sunucukur', '/sunucukur sablon:🎮 Oyun topluluğu', '/sunucukur sablon:🎥 Yayıncı'],
     notlar: [
       'Şablon seçmezsen hepsi açıklamalarıyla listelenir. Önce ne oluşturulacağını gösterir ve onay ister. Mevcut kanal ve roller silinmez; aynı adda olanlar atlanır.',
-      'Bildirim kanalları (günlük, hoş geldin, oyun fırsatları, yayınlar, haberler) bota bağlanır; bildirimlerde etiketlenecek roller (ör. 🎁 Oyun Fırsatları, 🔴 Yayın Bildirimi) oluşturulur ve üyeler bunları rol seçimi kanalından alır.',
+      'Bildirim kanalları (log, hoş geldin, oyun fırsatları, yayınlar, haberler) bota bağlanır; bildirimlerde etiketlenecek roller (ör. 🎁 Oyun Fırsatları, 🔴 Yayın Bildirimi) oluşturulur ve üyeler bunları rol seçimi kanalından alır.',
       'Şablona göre spam koruması, zararlı bağlantı denetimi ve seviye sistemi gibi özellikler de açılır; daha önce elle ayarladıkların değişmez.',
       'Yeniden çalıştırılırsa yalnızca eksikler tamamlanır.',
-      'Botta Kanalları Yönet ve Rolleri Yönet izinleri olmalı; kurulumdan sonra bot rolünü yeni rollerin üstüne taşı.',
+      'Botta Kanalları Yönet ve Rolleri Yönet izinleri olmalı; kurulumdan sonra yetkili rollerini (⚙️ Yönetici, 🛡️ Moderatör) Rolleri Yönet izni olan mevcut rollerin üstüne taşı.',
       'Kurulumu geri almak için `/sunucusil`.',
     ],
   },
@@ -295,7 +301,7 @@ module.exports = {
     notlar: [
       'Yalnızca benim oluşturduklarım silinir. Sunucuda önceden olan ya da senin eklediğin kanal ve roller kalır; aynı adı taşısalar bile.',
       'Silinen kanallardaki mesajlar da gider; geri alınamaz.',
-      'Silinen kanal ve rollere bağlı bot ayarları (günlük kanalı, hoş geldin, oto rol, bildirim rolleri) temizlenir. Açılan özellikler (koruma, seviye) kapanmaz.',
+      'Silinen kanal ve rollere bağlı bot ayarları (log kanalı, hoş geldin, oto rol, bildirim rolleri) temizlenir. Açılan özellikler (koruma, seviye) kapanmaz.',
       'Eski kurulumları denetim kaydından tanırım: bunun için Denetim Kaydını Görüntüle izni gerekir ve Discord kaydı 45 gün saklar.',
       'Benim rolümün üstündeki roller silinemez; Voyager rolünü üstlerine taşıyıp yeniden çalıştır.',
     ],
@@ -315,12 +321,18 @@ const ALTLAR = {
   oyun: {
     ayar: {
       anlatim:
-        'Seçeneksiz yazarsan bütün fırsat ayarlarını gösterir. Seçenek verirsen yalnızca onları değiştirir; vermediklerin olduğu gibi (ya da varsayılan) kalır. Bildirimleri başlatmak için yalnızca `kanal` seçmen yeterli.',
+        'Seçeneksiz yazarsan bütün fırsat ayarlarını gösterir. Seçenek verirsen yalnızca onları değiştirir. Bildirimleri başlatmak için yalnızca `kanal` seçmen yeterli; hangi fırsatların geleceğini `/oyun bedava` ve `/oyun indirim` ayarlar.',
       notlar: [
         'Varsayılanlar: bedava oyunlar açık (Steam, Epic ve GOG), indirimler açık (Steam, Epic ve GOG, en az %50), @everyone kapalı.',
         '`kaldir` ile rol etiketlemesini kaldırırsın ya da bildirimleri kapatırsın (ayarlar silinmez).',
         'Rolü yalnızca o rolü kendisi de etiketleyebilen biri seçebilir; rolün "herkes bahsedebilir" ayarı kapalıysa ve botta @everyone izni yoksa bildirim gitmeyeceği söylenir.',
       ],
+    },
+    bedava: {
+      anlatim: 'Bedava oyun bildirimlerini `durum` ile açar ya da kapatır; `magaza` hangi mağazaların bedava oyunlarının geleceğini seçer. Seçeneksiz yazarsan ayarları gösterir.',
+    },
+    indirim: {
+      anlatim: 'İndirim bildirimlerini `durum` ile açar ya da kapatır; `magaza` mağazayı, `en-az-yuzde` gönderilecek en düşük indirim oranını seçer. Seçeneksiz yazarsan ayarları gösterir.',
     },
     simdi: {
       anlatim: 'Ayarlarına uyan ve şu an yayında olan bütün fırsatları hemen fırsat kanalına gönderir; daha önce gönderilmiş olsalar da.',
@@ -330,12 +342,15 @@ const ALTLAR = {
   yayin: {
     ayar: {
       anlatim:
-        'Seçeneksiz yazarsan takip edilen yayıncıları ve ayarları gösterir. `kanal` bildirim kanalını, `rol` yayın başlayınca etiketlenecek genel rolü seçer. `yayinci` ile birlikte `rol` verirsen yalnızca o yayıncının rolü değişir.',
+        'Seçeneksiz yazarsan takip edilen yayıncıları ve ayarları gösterir. `kanal` bildirim kanalını, `rol` yayın başlayınca etiketlenecek genel rolü seçer. Tek bir yayıncının rolü için `/yayin rol`.',
       notlar: [
-        '`test:True` bildirim kanalına örnek bir bildirim gönderir (kimse etiketlenmez).',
-        '`yayinci` yazarken takip edilenler önerilir. Aynı ad birden fazla platformda varsa `platform` seç.',
-        '`kaldir` ile rol etiketlemesini kaldırırsın (yayıncı seçiliyse genel role döner) ya da bildirimleri kapatırsın.',
+        '`test` seçeneğinde **True**\'yu seçersen bildirim kanalına örnek bir bildirim gönderilir (kimse etiketlenmez).',
+        '`kaldir` ile genel rol etiketlemesini kaldırırsın ya da bildirimleri kapatırsın.',
       ],
+    },
+    rol: {
+      anlatim: 'Bir yayıncıya genel rol yerine kendi rolünü verir: o yayına geçince yalnızca bu rol etiketlenir. `kaldir:Kendi rolünü kaldır` yayıncıyı genel role döndürür.',
+      notlar: ['`yayinci` yazarken takip edilenler önerilir. Aynı ad birden fazla platformda varsa `platform` seç.'],
     },
     ekle: {
       anlatim: 'Platformu seç, yayıncının kanal adını ya da adresini yaz. İstersen `rol` ile bu yayıncıya özel etiket rolü ver.',
@@ -346,12 +361,16 @@ const ALTLAR = {
   haber: {
     ayar: {
       anlatim:
-        'Seçeneksiz yazarsan kaynakları ve ayarları gösterir. `kanal` haber kanalını, `rol` genel haber rolünü seçer. `kaynak` ile birlikte `rol` verirsen yalnızca o kaynağın haberlerinde o rol etiketlenir: böylece her konunun (oyun, teknoloji, spor…) ayrı rolü olur.',
+        'Seçeneksiz yazarsan kaynakları ve ayarları gösterir. `kanal` haber kanalını, `rol` genel haber rolünü seçer. Tek bir kaynağın rolü için `/haber rol`.',
       notlar: [
-        '`kaynak` yazarken listedeki kaynaklar önerilir; sıra numarası ya da adı da yazılabilir.',
-        '`kaldir:Rol etiketlemesini kaldır` kaynak seçiliyse o kaynağı genel role döndürür, değilse genel rolü kaldırır.',
+        '`kaldir:Rol etiketlemesini kaldır` genel rolü kaldırır.',
         '`kaldir:Bildirimleri kapat (kanalı kaldır)` haberleri durdurur; kaynak listesi silinmez.',
       ],
+    },
+    rol: {
+      anlatim:
+        'Bir kaynağa genel rol yerine kendi rolünü verir: o kaynağın haberlerinde yalnızca bu rol etiketlenir. Böylece her konunun (oyun, teknoloji, spor…) ayrı rolü olur. `kaldir:Kendi rolünü kaldır` kaynağı genel role döndürür.',
+      notlar: ['`kaynak` yazarken listedeki kaynaklar önerilir; sıra numarası ya da adı da yazılabilir.'],
     },
     ekle: {
       anlatim: 'Sitenin adresini (ör. webtekno.com) ya da RSS adresini yaz; bot beslemeyi kendisi bulur. İstersen `rol` ile bu kaynağın konusuna ait etiket rolünü ver (ör. @Oyun Haberleri).',
@@ -362,8 +381,9 @@ const ALTLAR = {
   instagram: {
     ayar: {
       anlatim:
-        'Seçeneksiz yazarsan hesapları ve ayarları gösterir. `hesap` ile birlikte `rol` verirsen yalnızca o hesabın gönderilerinde o rol etiketlenir. `test:True` örnek bildirim gönderir.',
+        'Seçeneksiz yazarsan hesapları ve ayarları gösterir. `kanal` bildirim kanalını, `rol` genel rolü seçer. `test` seçeneğinde **True**\'yu seçersen örnek bildirim gönderilir. Tek bir hesabın rolü için `/instagram rol`.',
     },
+    rol: { anlatim: 'Bir hesaba genel rol yerine kendi rolünü verir. `kaldir:Kendi rolünü kaldır` hesabı genel role döndürür.' },
     ekle: { anlatim: 'Kullanıcı adını ya da profil adresini yaz. Yalnızca herkese açık profesyonel hesaplar takip edilebilir.' },
   },
   koruma: {
@@ -382,27 +402,27 @@ const ALTLAR = {
     alan: { anlatim: 'Bağlantı denetiminde bir alanı engeller ya da yanlış alarm veren bir alanı izin listesine ekler. Alt alan adları da kapsanır.' },
   },
   uyari: {
-    sil: { anlatim: 'Tek bir uyarıyı `numara` ile (numaraları `/uyari liste` gösterir) ya da üyenin bütün uyarılarını `hepsi:True` ile siler.' },
+    sil: { anlatim: 'Tek bir uyarıyı `numara` ile (numaraları `/uyari liste` gösterir) ya da `hepsi` seçeneğinde **True**\'yu seçersen üyenin bütün uyarılarını siler.' },
     kural: {
       anlatim:
-        'Seçeneksiz yazarsan kuralları listeler. `esik` (kaçıncı uyarıda) ve `islem` verirsen kural ekler; aynı eşikte kural varsa yerine geçer. `islem:Kuralı kaldır` o eşikteki kuralı siler.',
+        'Seçeneksiz yazarsan kuralları listeler. `esik` (kaçıncı uyarıda) ve `islem` verirsen kural ekler; aynı eşikte kural varsa yerine geçer. `esik` ile `kaldir:Bu eşikteki kuralı kaldır` o eşikteki kuralı siler.',
       notlar: ['Kural eklemek ve kaldırmak Sunucuyu Yönet ister; listeyi görmek istemez.', 'Susturma kuralında `dakika` verilmezse 60 dakika.'],
     },
   },
   seviye: {
-    ayar: { anlatim: 'Seçeneksiz yazarsan seviye ayarlarını ve ödülleri gösterir. `durum` sistemi açar ya da kapatır; yalnızca `kanal` verirsen açık/kapalı durumu değişmez.' },
-    odul: { anlatim: '`seviye` ve `rol` verirsen o seviyeye ulaşanlara rol verilir (aynı seviyedeki ödülün yerine geçer). Rolü boş bırakırsan o seviyenin ödülü kaldırılır.' },
+    ayar: { anlatim: 'Seçeneksiz yazarsan seviye ayarlarını ve ödülleri gösterir. `durum` sistemi açar ya da kapatır; yalnızca `kanal` verirsen açık/kapalı durumu değişmez. `kaldir:Duyuru kanalı` duyuruları yeniden mesajın yazıldığı kanala döndürür.' },
+    odul: { anlatim: '`seviye` ve `rol` verirsen o seviyeye ulaşanlara rol verilir (aynı seviyedeki ödülün yerine geçer). `kaldir:Bu seviyenin ödülünü kaldır` o seviyenin ödülünü kaldırır; rolü almış olanlardan geri alınmaz.' },
   },
   ayarla: {
     gunluk: {
       anlatim:
-        'Seçeneksiz yazarsan ayarları gösterir. `kanal` günlük kanalını seçer. `kategori` ve `durum` ile olay türlerini tek tek açıp kapatırsın; kategori seçmeden `durum` verirsen hepsine uygulanır.',
+        'Seçeneksiz yazarsan ayarları gösterir. `kanal` log kanalını seçer. `kategori` ve `durum` ile olay türlerini tek tek açıp kapatırsın; kategori seçmeden `durum` verirsen hepsine uygulanır. `kaldir:Log kanalı` kayıtları durdurur.',
     },
-    hosgeldin: { anlatim: 'Seçeneksiz yazarsan ayarları gösterir. `kanal` hoş geldin mesajlarının kanalını, `oto-rol` yeni gelenlere verilecek rolü seçer.' },
+    hosgeldin: { anlatim: 'Seçeneksiz yazarsan ayarları gösterir. `kanal` hoş geldin mesajlarının kanalını, `oto-rol` yeni gelenlere verilecek rolü seçer. `mesaj` kendi karşılama metnini ayarlar ({uye}, {sunucu}, {sayi}); `test` metni şimdi bir kez gönderip gösterir. `kaldir` kanalı, oto rolü ya da özel mesajı kaldırır (mesaj varsayılana döner).' },
   },
   kilit: {
-    kapat: { anlatim: 'Bütün kanalları hemen kilitler; komutla yazınca onay sormaz (paneldeki düğme bir kez sorar). Her kanalın izinleri saklanır.' },
-    ac: { anlatim: 'Kilitlenen kanalları kilitten önceki izinlerine birebir döndürür. Açılamayan kanal kalırsa komutu yeniden çalıştır.' },
+    baslat: { anlatim: 'Bütün kanalları hemen kilitler; komutla yazınca onay sormaz (paneldeki düğme bir kez sorar). Her kanalın izinleri saklanır.' },
+    bitir: { anlatim: 'Kilitlenen kanalları kilitten önceki izinlerine birebir döndürür. Açılamayan kanal kalırsa komutu yeniden çalıştır.' },
   },
 };
 for (const [komut, altlar] of Object.entries(ALTLAR)) module.exports[komut].altlar = altlar;

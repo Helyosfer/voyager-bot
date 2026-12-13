@@ -1,8 +1,11 @@
 const { SlashCommandBuilder, PermissionFlagsBits, InteractionContextType, ChannelType, MessageFlags } = require('discord.js');
-const { yazabilirMi, logGonder, sureMetni } = require('../yardimci');
+const { yazabilirMi, kullaniciYazabilirMi, logGonder, sureMetni } = require('../yardimci');
+const { onayIste } = require('../onay');
 const cekilis = require('../cekilis');
 
-const mesajSecenegi = (o) => o.setName('mesaj').setDescription('Çekiliş mesajının bağlantısı ya da kimliği').setRequired(true).setMaxLength(200);
+// Yazarken sunucunun çekilişleri önerilir (bkz. autocomplete); mesaj bağlantısı ya da kimliği de yazılabilir
+const mesajSecenegi = (o) =>
+  o.setName('mesaj').setDescription('Çekiliş: listeden seç ya da mesajının bağlantısını yapıştır').setRequired(true).setMaxLength(200).setAutocomplete(true);
 
 // "https://discord.com/channels/1/2/3" ya da "3" → "3". Bu sunucuya ait değilse null.
 function cekilisBul(interaction) {
@@ -17,13 +20,17 @@ async function baslat(interaction) {
   const dakika = interaction.options.getInteger('dakika', true);
   const gerekenRol = interaction.options.getRole('gereken-rol');
 
-  if (cekilis.suren(interaction.guildId).length >= cekilis.SUNUCU_BASI_SINIR) {
-    return cevapla(`❌ Aynı anda en fazla ${cekilis.SUNUCU_BASI_SINIR} çekiliş sürebilir. Biri bitince yenisini başlatabilirsin.`);
-  }
   if (gerekenRol?.id === interaction.guildId) return cevapla('❌ Herkes zaten @everyone rolünde; şart koymak istemiyorsan bu seçeneği boş bırak.');
   if (!kanal?.isTextBased() || !yazabilirMi(kanal, [PermissionFlagsBits.EmbedLinks, PermissionFlagsBits.ReadMessageHistory])) {
-    return cevapla(`❌ ${kanal ?? 'Bu kanal'} kanalına yazamıyorum. Bana Kanalı Gör, Mesaj Gönder, Bağlantı Yerleştir ve Mesaj Geçmişini Oku izinlerini ver.`);
+    return cevapla(`❌ ${kanal ? `${kanal} kanalına` : 'Bu kanala'} yazamıyorum. Bana Kanalı Görüntüle, Mesaj Gönder, Bağlantı Yerleştir ve Mesaj Geçmişini Oku izinlerini ver.`);
   }
+  // Kendi yazamadığı bir kanala (ör. duyurular) bot üzerinden kart attıramasın
+  if (!kullaniciYazabilirMi(interaction, kanal)) {
+    return cevapla(`❌ ${kanal} kanalında **Kanalı Görüntüle** ve **Mesaj Gönder** iznin yok. Çekilişi yalnızca kendin de yazabildiğin bir kanalda başlatabilirsin.`);
+  }
+  // Sınır ve bekleme, mesaj gönderilmeden önce (await'ten önce) denetlenip yer ayrılır
+  const yer = cekilis.yerAyir(interaction.guildId);
+  if (yer.hata) return cevapla(yer.hata);
 
   const kayit = {
     sunucuId: interaction.guildId,
@@ -37,8 +44,13 @@ async function baslat(interaction) {
     bitti: false,
     kazananlar: [],
   };
-  const mesaj = await kanal.send(cekilis.kart(kayit));
-  cekilis.ekle(interaction.client, { id: mesaj.id, ...kayit });
+  let mesaj;
+  try {
+    mesaj = await kanal.send(cekilis.kart(kayit));
+    cekilis.ekle(interaction.client, { id: mesaj.id, ...kayit });
+  } finally {
+    yer.birak();
+  }
 
   await cevapla(`✅ Çekiliş başladı: ${mesaj.url}\nErken bitirmek için \`/cekilis bitir\`, iptal etmek için \`/cekilis iptal\`.`);
   await logGonder(interaction.guild, {
@@ -75,9 +87,18 @@ async function yeniden(interaction) {
 async function iptal(interaction) {
   const kayit = cekilisBul(interaction);
   if (!kayit) return interaction.reply({ content: '❌ Bu sunucuda böyle bir çekiliş yok.', flags: MessageFlags.Ephemeral });
-  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-  await cekilis.iptal(interaction.client, kayit.id);
-  await interaction.editReply('✅ Çekiliş iptal edildi; kimse seçilmedi.');
+  if (kayit.bitti) {
+    return interaction.reply({ content: '❌ Bu çekiliş bitti ve kazananlar duyuruldu; iptal edilemez. Başka birini seçmek için `/cekilis yeniden`.', flags: MessageFlags.Ephemeral });
+  }
+  const secim = await onayIste(interaction, {
+    metin: `⚠️ **${kayit.odul}** çekilişi iptal edilecek: ${kayit.katilanlar.length} katılımcının kaydı silinir, kimse seçilmez. Bu işlem geri alınamaz. Emin misin?`,
+    evet: 'Evet, iptal et',
+  });
+  if (!secim) return;
+  await secim.update({ content: '⏳ İptal ediliyor…', components: [] });
+  const silinen = await cekilis.iptal(interaction.client, kayit.id);
+  if (!silinen) return secim.editReply('❌ Çekiliş az önce bitti; iptal edilemedi.');
+  await secim.editReply('✅ Çekiliş iptal edildi; kimse seçilmedi.');
   await logGonder(interaction.guild, { baslik: 'Çekiliş iptal edildi', renk: 0x99aab5, yetkili: interaction.user, ek: { name: 'Ödül', value: kayit.odul } });
 }
 
@@ -112,6 +133,22 @@ module.exports = {
     .addSubcommand((s) => s.setName('iptal').setDescription('Çekilişi kimseyi seçmeden iptal eder').addStringOption(mesajSecenegi))
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
     .setContexts(InteractionContextType.Guild),
+
+  // mesaj seçeneğine yazarken sunucunun çekilişleri önerilir: bitir ve iptal için sürenler, yeniden için bitenler
+  async autocomplete(interaction) {
+    const bitenler = interaction.options.getSubcommand() === 'yeniden';
+    const yazilan = interaction.options.getFocused().trim().toLocaleLowerCase('tr');
+    const oneriler = cekilis
+      .liste(interaction.guildId)
+      .filter((c) => Boolean(c.bitti) === bitenler && c.odul.toLocaleLowerCase('tr').includes(yazilan))
+      .sort((a, b) => (bitenler ? b.bitis - a.bitis : a.bitis - b.bitis))
+      .slice(0, 25)
+      .map((c) => {
+        const ek = ` · ${c.katilanlar.length} katılımcı · ${bitenler ? 'bitti' : 'sürüyor'}`;
+        return { name: `🎉 ${c.odul.slice(0, 96 - ek.length)}${ek}`, value: c.id };
+      });
+    await interaction.respond(oneriler);
+  },
 
   execute(interaction) {
     return ALT_KOMUTLAR[interaction.options.getSubcommand()](interaction);

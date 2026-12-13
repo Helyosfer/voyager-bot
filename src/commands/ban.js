@@ -21,11 +21,23 @@ module.exports = {
 
     const engel = mudahaleEngeli(interaction, uye);
     if (engel) return interaction.reply({ content: `❌ ${engel}`, flags: MessageFlags.Ephemeral });
+    // Botun izni cevap ertelenmeden önce denetlenir: yoksa kanalda herkese açık bir "düşünüyor…" mesajı asılı kalır
+    if (!interaction.guild.members.me.permissions.has(PermissionFlagsBits.BanMembers)) {
+      return interaction.reply({
+        content: '❌ Yasaklayabilmem için bana **Üyeleri Yasakla** iznini ver (Sunucu Ayarları → Roller → Voyager).',
+        flags: MessageFlags.Ephemeral,
+      });
+    }
+    if (uye && !uye.bannable) return interaction.reply({ content: '❌ Bu üyeyi yasaklayamıyorum.', flags: MessageFlags.Ephemeral });
 
     // Discord yanıtı 3 saniye içinde bekler; işlem uzun sürerse "Uygulama yanıt vermedi" hatası çıkmasın
     await interaction.deferReply();
     await interaction.guild.members.ban(hedef.id, { reason: `${interaction.user.tag}: ${sebep}` });
-    await interaction.editReply(`🔨 **${hedef.tag}** yasaklandı. Sebep: ${sebep}`);
+    // Sebebi moderatör yazar; içindeki etiketler kimseye bildirim göndermesin
+    await interaction.editReply({
+      content: `🔨 **${hedef.tag}** yasaklandı. Sebep: ${sebep}\nGeri almak için \`/unban\`.`,
+      allowedMentions: { parse: [] },
+    });
     await logGonder(interaction.guild, {
       baslik: 'Üye yasaklandı',
       renk: 0xed4245,

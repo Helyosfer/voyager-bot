@@ -1,7 +1,8 @@
-// Tanıtım sayfasındaki komut listesinin botun gerçek komutlarıyla uyumu. Çalıştırmak için: npm test
+// Tanıtım sayfasında anılan komutların botun gerçek komutlarıyla uyumu. Çalıştırmak için: npm test
 //
-// Sayfa öne çıkan komutları listeler; listelenen her komut botta olmalı ve geri kalanlar için /yardim anılmalı.
-// Bir komut kaldırılır ya da adı değişirse bu test sayfanın unutulmasını yakalar. Bot başlatılmaz, hiçbir şey ağa çıkmaz.
+// Sayfa komutları kart etiketlerinde ve satır içinde (<code>) anar; geri kalanları için /yardim'a yönlendirir.
+// Bir komut ya da alt komut kaldırılır veya adı değişirse bu test sayfanın unutulmasını yakalar.
+// Bot başlatılmaz, hiçbir şey ağa çıkmaz.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -12,45 +13,42 @@ process.env.GEMINI_API_KEY = 'test-anahtari';
 process.env.GEMINI_MODEL = 'test-modeli';
 
 const KOMUT_KLASORU = path.join(__dirname, '..', 'src', 'commands');
-const komutlar = fs
-  .readdirSync(KOMUT_KLASORU)
-  .filter((d) => d.endsWith('.js'))
-  .map((d) => require(path.join(KOMUT_KLASORU, d)))
-  // Sahibe özel komutlar (/sunucular) sayfada tanıtılmaz; /yardim da göstermez
-  .filter((k) => !k.sahipKomutu);
+const komutlar = new Map(
+  fs
+    .readdirSync(KOMUT_KLASORU)
+    .filter((d) => d.endsWith('.js'))
+    .map((d) => require(path.join(KOMUT_KLASORU, d)))
+    // Sahibe özel komutlar (/sunucular) sayfada tanıtılmaz; /yardim da göstermez
+    .filter((k) => !k.sahipKomutu)
+    .map((k) => [k.data.name, k.data.toJSON()]),
+);
+const altKomutlar = (ad) => (komutlar.get(ad).options ?? []).filter((o) => o.type === 1 || o.type === 2).map((o) => o.name);
 
 const SAYFA = fs.readFileSync(path.join(__dirname, '..', 'src', 'site', 'index.html'), 'utf8');
-const BOLUM = SAYFA.slice(SAYFA.indexOf('<section id="komutlar">'), SAYFA.indexOf('<section class="son">'));
+// Kart etiketleri: "/kilit baslat · bitir", "/ban · /kick · /sustur" gibi
+const ETIKETLER = [...SAYFA.matchAll(/<p class="tag">([^<]*)<\/p>/g)].map((m) => m[1]);
+// Satır içi anılanlar: <code>/sor</code>, adımlardaki <span>/ayarla</span>
+const SATIR_ICI = [...SAYFA.matchAll(/<(?:code|span)[^>]*>\/([a-z]+)<\/(?:code|span)>/g)].map((m) => m[1]);
 
-// Sayfadaki her satır: komut adı ve (varsa) alt komut yazısı
-const listelenenler = new Map(
-  [...BOLUM.matchAll(/<li><code>\/([a-z]+)<\/code><span>.*?(?:<span class="alt">([^<]*)<\/span>)?<\/span><\/li>/g)].map((m) => [
-    m[1],
-    (m[2] ?? '').split('·').map((a) => a.trim()).filter(Boolean),
-  ]),
-);
-
-// Sayfa bütün komutları değil öne çıkanları listeler; geri kalanına /yardim ulaştırır
-test('sayfadaki her komut botta var', () => {
-  const gercek = new Set(komutlar.map((k) => k.data.name));
-  assert.ok(listelenenler.size >= 5, 'öne çıkan komutlar listelenmeli');
-  for (const ad of listelenenler.keys()) assert.ok(gercek.has(ad), `/${ad} botta yok`);
+test('sayfada anılan her komut botta var', () => {
+  const anilanlar = new Set(SATIR_ICI);
+  for (const etiket of ETIKETLER) for (const m of etiket.matchAll(/\/([a-z]+)/g)) anilanlar.add(m[1]);
+  assert.ok(anilanlar.size >= 10, 'sayfa komutları anmalı');
+  for (const ad of anilanlar) assert.ok(komutlar.has(ad), `/${ad} botta yok`);
 });
 
-test('sayfada alt komut yazılmışsa botunkilerle aynı sırada', () => {
-  for (const komut of komutlar) {
-    const ad = komut.data.name;
-    if (!listelenenler.get(ad)?.length) continue;
-    const gercek = komut.data.toJSON().options?.filter((o) => o.type === 1).map((o) => o.name) ?? [];
-    assert.deepEqual(listelenenler.get(ad), gercek, `/${ad} alt komutları sayfada farklı`);
+test('etiketteki alt komutlar botta var', () => {
+  for (const etiket of ETIKETLER) {
+    // "/komut alt1 · alt2" biçimi: komuttan sonraki sözcükler alt komut olmalı (alt komutu olan komutlarda)
+    const m = etiket.match(/^\/([a-z]+) ([a-z]+(?: · [a-z]+)*)$/);
+    if (!m || !komutlar.has(m[1])) continue;
+    const gercek = altKomutlar(m[1]);
+    if (!gercek.length) continue;
+    for (const alt of m[2].split(' · ')) assert.ok(gercek.includes(alt), `/${m[1]} ${alt} botta yok`);
   }
 });
 
-test('her komut bir kez listelenir', () => {
-  const tum = [...BOLUM.matchAll(/<li><code>\/([a-z]+)<\/code>/g)].map((m) => m[1]);
-  assert.equal(new Set(tum).size, tum.length);
-});
-
-test('sayfa geri kalan komutlar için /yardim\'a yönlendirir', () => {
-  assert.ok(BOLUM.includes('<code>/yardim</code>'));
+test("sayfa geri kalan komutlar için /yardim'a yönlendirir", () => {
+  assert.ok(SAYFA.includes('<code class="buyuk">/yardim</code>'));
+  assert.ok(SAYFA.includes('<span>/yardim</span>'));
 });

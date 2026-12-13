@@ -1,6 +1,7 @@
 const { SlashCommandBuilder, PermissionFlagsBits, InteractionContextType, ChannelType, EmbedBuilder, MessageFlags } = require('discord.js');
 const { ayarlariGetir, ayarKaydet } = require('../depo');
-const { rolVermeEngeli, yazabilirMi } = require('../yardimci');
+const { rolVermeEngeli, yazabilirMi, kullaniciYazabilirMi } = require('../yardimci');
+const { onayIste } = require('../onay');
 const seviye = require('../seviye');
 
 const RENK = 0x57f287;
@@ -41,10 +42,17 @@ function siralama(interaction) {
   return interaction.reply({ embeds: [embed], allowedMentions: { parse: [] } });
 }
 
-// Seçeneksiz: mevcut ayarlar. durum ve kanal verilirse yalnızca onlar değişir.
+// Seçeneksiz: mevcut ayarlar. durum ve kanal verilirse yalnızca onlar değişir; kaldir:kanal duyuruları
+// yeniden mesajın yazıldığı kanala döndürür.
 function ayarla(interaction, ayar) {
   const durum = interaction.options.getString('durum');
   const kanal = interaction.options.getChannel('kanal');
+  const kanalKaldir = interaction.options.getString('kaldir') === 'kanal';
+  if (kanal && kanalKaldir) return interaction.reply({ content: '❌ Aynı anda hem kanal seçip hem kanalı kaldıramazsın.', flags: MessageFlags.Ephemeral });
+  if (kanalKaldir && !durum) {
+    ayarKaydet(interaction.guildId, 'seviyeKanali', null);
+    return interaction.reply({ content: '✅ Duyuru kanalı ayarı kaldırıldı. Seviye atlayanlar mesajı yazdıkları kanalda duyurulur.', flags: MessageFlags.Ephemeral });
+  }
   if (!durum && !kanal) {
     const embed = new EmbedBuilder()
       .setTitle('📈 Seviye sistemi')
@@ -56,13 +64,21 @@ function ayarla(interaction, ayar) {
           `**Rol ödülleri:** ${ayar.oduller.length ? ayar.oduller.map((o) => `${o.seviye}. seviye → <@&${o.rolId}>`).join(' · ') : 'yok'}`,
         ].join('\n'),
       )
-      .setFooter({ text: 'Değiştirmek için: /seviye ayar durum · kanal · Ödül için: /seviye odul' });
+      .setFooter({ text: 'Değiştirmek için: /seviye ayar · Ödül için: /seviye odul · Kaldırmak için: kaldir seçeneği' });
     return interaction.reply({ embeds: [embed], flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
+  }
+  // Kendi yazamadığı bir kanala botun duyurularını yönlendiremesin
+  if (kanal && !kullaniciYazabilirMi(interaction, kanal)) {
+    return interaction.reply({
+      content: `❌ ${kanal} kanalında **Kanalı Görüntüle** ve **Mesaj Gönder** iznin yok. Duyuruları yalnızca kendin de yazabildiğin bir kanala yönlendirebilirsin.`,
+      flags: MessageFlags.Ephemeral,
+    });
   }
   // Yalnızca kanal verildiyse sistemin açık/kapalı durumu değişmez
   const acik = durum ? durum === 'acik' : ayar.acik;
   ayarKaydet(interaction.guildId, 'seviyeAcik', acik);
   if (kanal) ayarKaydet(interaction.guildId, 'seviyeKanali', kanal.id);
+  if (kanalKaldir) ayarKaydet(interaction.guildId, 'seviyeKanali', null);
   if (!acik) {
     const metin = durum
       ? '✅ Seviye sistemi kapatıldı. Kazanılmış XP silinmez; yeniden açınca kaldığı yerden sürer.'
@@ -75,7 +91,7 @@ function ayarla(interaction, ayar) {
     content: [
       '✅ Seviye sistemi açık. Üyeler mesaj yazdıkça XP kazanır (dakikada en fazla bir kez, mesaj başı 15-25 XP).',
       duyuru ? `Seviye atlayanlar ${duyuru} kanalında duyurulur.` : 'Seviye atlayanlar mesajı yazdıkları kanalda duyurulur. Ayrı bir kanal için `kanal` seçeneğini kullan.',
-      kanal && !yazabilirMi(kanal) ? `⚠️ ${kanal} kanalına yazamıyorum; bana Kanalı Gör ve Mesaj Gönder izni ver.` : null,
+      kanal && !yazabilirMi(kanal) ? `⚠️ ${kanal} kanalına yazamıyorum; bana Kanalı Görüntüle ve Mesaj Gönder izinlerini ver.` : null,
       'Rol ödülleri için `/seviye odul seviye: rol:`.',
     ]
       .filter(Boolean)
@@ -84,16 +100,29 @@ function ayarla(interaction, ayar) {
   });
 }
 
-// rol verilirse ödül eklenir (aynı seviyedekinin yerine geçer), verilmezse o seviyenin ödülü kaldırılır
+// rol verilirse ödül eklenir (aynı seviyedekinin yerine geçer); kaldir:odul o seviyenin ödülünü kaldırır.
+// Seçeneksiz bırakılan rol ödülü kaldırmaz: yanlışlıkla boş gönderilen form bir ödülü silmesin.
 function odul(interaction, ayar) {
   const sv = interaction.options.getInteger('seviye', true);
   const rol = interaction.options.getRole('rol');
-  if (!rol) return odulSil(interaction, ayar, sv);
+  const kaldir = interaction.options.getString('kaldir') === 'odul';
+  if (rol && kaldir) return interaction.reply({ content: '❌ Aynı anda hem rol seçip hem ödülü kaldıramazsın.', flags: MessageFlags.Ephemeral });
+  if (kaldir) return odulSil(interaction, ayar, sv);
+  if (!rol) {
+    const mevcut = ayar.oduller.find((o) => o.seviye === sv);
+    return interaction.reply({
+      content: mevcut
+        ? `${sv}. seviyenin ödülü: <@&${mevcut.rolId}>. Değiştirmek için \`rol\` seç, kaldırmak için \`kaldir:Bu seviyenin ödülünü kaldır\`.`
+        : `❌ ${sv}. seviye için verilecek rolü \`rol\` seçeneğinde seç.`,
+      flags: MessageFlags.Ephemeral,
+      allowedMentions: { parse: [] },
+    });
+  }
   const engel = rolVermeEngeli(interaction, rol, { kime: 'Bu seviyeye ulaşan herkese', amac: 'Rolü ödül yapabilmen' });
   if (engel) return interaction.reply({ content: `❌ ${engel}`, flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
   const diger = ayar.oduller.filter((o) => o.seviye !== sv);
   if (diger.length >= seviye.ODUL_SINIRI) {
-    return interaction.reply({ content: `❌ En fazla ${seviye.ODUL_SINIRI} ödül olabilir. Önce \`/seviye odul seviye:\` (rolü boş bırakarak) ile birini kaldır.`, flags: MessageFlags.Ephemeral });
+    return interaction.reply({ content: `❌ En fazla ${seviye.ODUL_SINIRI} ödül olabilir. Önce \`/seviye odul seviye: kaldir:Bu seviyenin ödülünü kaldır\` ile birini kaldır.`, flags: MessageFlags.Ephemeral });
   }
   ayarKaydet(interaction.guildId, 'seviyeOdulleri', [...diger, { seviye: sv, rolId: rol.id }].sort((a, b) => a.seviye - b.seviye));
   return interaction.reply({
@@ -116,10 +145,18 @@ function odulSil(interaction, ayar, sv) {
   return interaction.reply({ content: `✅ ${sv}. seviye ödülü kaldırıldı. Rolü almış olanlardan geri alınmaz.`, flags: MessageFlags.Ephemeral });
 }
 
-function sifirla(interaction) {
+// Geri alınamaz: önce onay istenir
+async function sifirla(interaction) {
   const hedef = interaction.options.getUser('kullanici', true);
+  const toplam = seviye.xp(interaction.guildId, hedef.id);
+  if (!toplam) return interaction.reply({ content: `❌ **${hedef.tag}** henüz XP kazanmamış.`, flags: MessageFlags.Ephemeral });
+  const secim = await onayIste(interaction, {
+    metin: `⚠️ **${hedef.tag}** kişisinin ${toplam.toLocaleString('tr')} XP'si (${seviye.seviyeBul(toplam).seviye}. seviye) kalıcı olarak silinecek. Aldığı ödül rolleri geri alınmaz. Emin misin?`,
+    evet: 'Evet, sıfırla',
+  });
+  if (!secim) return;
   const oldu = seviye.sifirla(interaction.guildId, hedef.id);
-  return interaction.reply({ content: oldu ? `✅ **${hedef.tag}** kişisinin XP'si sıfırlandı.` : `❌ **${hedef.tag}** henüz XP kazanmamış.`, flags: MessageFlags.Ephemeral });
+  await secim.update({ content: oldu ? `✅ **${hedef.tag}** kişisinin XP'si sıfırlandı.` : `❌ **${hedef.tag}** henüz XP kazanmamış.`, components: [] });
 }
 
 const ALT_KOMUTLAR = { goster, siralama, ayar: ayarla, odul, sifirla };
@@ -145,14 +182,20 @@ module.exports = {
         )
         .addChannelOption((o) =>
           o.setName('kanal').setDescription('Seviye atlayanların duyurulacağı kanal (varsayılan: mesajın yazıldığı kanal)').addChannelTypes(ChannelType.GuildText),
+        )
+        .addStringOption((o) =>
+          o.setName('kaldir').setDescription('Bir ayarı kaldırır').addChoices({ name: 'Duyuru kanalı (mesajın yazıldığı kanala döner)', value: 'kanal' }),
         ),
     )
     .addSubcommand((s) =>
       s
         .setName('odul')
-        .setDescription('Bir seviyeye ulaşanlara verilecek rolü belirler; rolü boş bırakırsan ödülü kaldırır')
+        .setDescription('Bir seviyeye ulaşanlara verilecek rolü belirler ya da kaldırır')
         .addIntegerOption((o) => o.setName('seviye').setDescription('Kaçıncı seviyede?').setRequired(true).setMinValue(1).setMaxValue(200))
-        .addRoleOption((o) => o.setName('rol').setDescription('Verilecek rol (boş: bu seviyenin ödülünü kaldır)')),
+        .addRoleOption((o) => o.setName('rol').setDescription('Verilecek rol'))
+        .addStringOption((o) =>
+          o.setName('kaldir').setDescription('Bir ayarı kaldırır').addChoices({ name: 'Bu seviyenin ödülünü kaldır', value: 'odul' }),
+        ),
     )
     .addSubcommand((s) =>
       s

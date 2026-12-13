@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Voyager — Gizlilik ve kullanım şartları</title>
+<meta name="description" content="Voyager Discord botunun hangi veriyi nerede sakladığı, neyi Google'a gönderdiği ve nasıl sildirileceği.">
+<meta name="theme-color" content="#000000">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23000'/%3E%3Cellipse cx='32' cy='32' rx='23' ry='9' fill='none' stroke='%23bf9bff' stroke-width='2' transform='rotate(-28 32 32)'/%3E%3Ccircle cx='32' cy='32' r='7' fill='%23ff5d7d'/%3E%3C/svg%3E">
+<!-- Ana sayfayla (index.html) aynı tema. Buradaki her cümle kodun yaptığını anlatır; kod değişince burası da
+     güncellenmeli (depo.js'e yazılanlar; yapayzeka.js, gorsel.js ve özet komutunun Google'a gönderdikleri).
+     yz, icerik, gorsel ve instagram işaretli kısımları site.js botun ayarına göre seçer ("kosullar"). -->
+<style>
+  :root {
+    --text: #f5f5f7;
+    --muted: #a1a1a6;
+    --accent: #bf9bff;
+    --accent-2: #ff5d7d;
+    --border: rgba(255, 255, 255, 0.1);
+    --sans: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --mono: ui-monospace, "SF Mono", "Cascadia Code", Consolas, monospace;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: #000; color: var(--text); font: 16px/1.65 var(--sans); -webkit-font-smoothing: antialiased; }
+  a { color: inherit; }
+  a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+  .container { width: min(100% - 40px, 46rem); margin-inline: auto; }
+  header { border-bottom: 1px solid var(--border); }
+  .nav { display: flex; align-items: center; justify-content: space-between; height: 52px; font-size: 0.82rem; }
+  .nav a { text-decoration: none; color: #c7c7cc; }
+  .nav a:hover { color: #fff; }
+  .nav .logo { font-weight: 700; letter-spacing: -0.02em; font-size: 1.05rem; color: var(--text); }
+  main { padding: clamp(48px, 9vw, 96px) 0 72px; }
+  h1 { margin: 0 0 14px; font-size: clamp(2.2rem, 6vw, 3.4rem); font-weight: 700; line-height: 1.06; letter-spacing: -0.04em; }
+  h2 { margin: 52px 0 12px; font-size: 1.45rem; font-weight: 600; letter-spacing: -0.025em; line-height: 1.2; scroll-margin-top: 20px; }
+  p, li { color: var(--muted); }
+  p { margin: 0 0 14px; }
+  ul { margin: 0 0 14px; padding-left: 1.15em; }
+  li + li { margin-top: 7px; }
+  b { color: var(--text); font-weight: 600; }
+  code { font: 0.92em var(--mono); color: #c9b5ff; }
+  main a { color: var(--text); text-decoration: underline; text-decoration-color: rgba(191, 155, 255, 0.6); text-underline-offset: 3px; }
+  main a:hover { text-decoration-color: var(--accent-2); }
+  .giris { font-size: 1.1rem; }
+  footer { border-top: 1px solid var(--border); padding: 26px 0 34px; font-size: 0.8rem; color: var(--muted); }
+  footer .container { display: flex; flex-wrap: wrap; gap: 8px 20px; }
+  footer a { text-decoration: none; color: #c7c7cc; }
+  footer a:hover { color: var(--text); }
+</style>
+</head>
+<body>
+<header>
+  <div class="container nav">
+    <a class="logo" href="/">voyager</a>
+    <a href="/">Ana sayfa</a>
+  </div>
+</header>
+
+<main>
+  <div class="container">
+    <h1>Gizlilik ve kullanım şartları</h1>
+    <p class="giris">Voyager'ın hangi veriyi nerede tuttuğu, neyi dışarı gönderdiği ve nasıl sildireceğin. Bot açık kaynaklıdır; burada yazanları <a href="https://github.com/Helyosfer/voyager-bot" rel="noopener">kodundan</a> doğrulayabilirsin.</p>
+
+    <h2 id="saklananlar">Bot neyi saklar</h2>
+    <p>Kayıtlar botun çalıştığı sunucuda, yalnızca botun okuyabildiği bir klasörde durur. Bot bunları başka bir yere göndermez.</p>
+    <ul>
+      <li><b>Sunucu ayarları:</b> seçtiğin kanal ve rol kimlikleri, açtığın korumalar, yasaklı kelime ve alan adı listelerin, takip ettiğin yayıncılar ve haber kaynakları.</li>
+      <li><b>Uyarılar:</b> uyarılan üyenin ve uyaran yetkilinin kimliği, sebep ve zaman. Üye başına en fazla 50 uyarı tutulur.</li>
+      <li><b>Seviyeler:</b> seviye sistemi açıksa üye kimliği ve XP. Mesajın metni okunmaz, yalnızca yazıldığı sayılır.</li>
+      <li><b>Hatırlatıcılar:</b> yazdığın metin, kanal ve zaman. Hatırlatma gönderilince silinir.</li>
+      <li><b>Çekilişler:</b> ödül, katılanların ve kazananların kimlikleri. Biten çekiliş 7 gün saklanır, ardından ilk temizlikte silinir.</li>
+      <li><b>Acil durum kilidi:</b> kilit açılınca geri yüklemek için kanalların eski izinleri. Kilit açılınca silinir.</li>
+      <!--yz-->
+      <li><b>Soru sayaçları:</b> günlük soru hakkını hesaplamak için o gün kaç soru sorduğun ve son 7 günde soru sorup sormadığın. Soruların ve cevapların metni saklanmaz.</li>
+      <!--/yz-->
+      <!--gorsel-->
+      <li><b>Dolandırıcılık görselleri:</b> yakalanan görselin parmak izi (SHA-256) ve tek cümlelik gerekçe, 90 gün. Görselin kendisi saklanmaz; kanıt yalnızca sunucunun kendi günlük kanalına gönderilir.</li>
+      <!--/gorsel-->
+    </ul>
+    <p>Botun çalışma kayıtlarına bulunduğu sunucuların adı, kimliği ve hata durumları yazılır.</p>
+
+    <h2 id="mesajlar">Mesajların içeriği</h2>
+    <!--icerik-->
+    <p>Bu botta mesaj içeriğini okuma açık. İçerik yalnızca senin açtığın özellikler için okunur: küfür ve bağlantı filtreleri, silinen ve düzenlenen mesajların sunucu günlüğü, kanal özeti ve görsel denetimi. Bot mesajları diske yazmaz; silinen ya da düzenlenen mesajın metni yalnızca sunucunun kendi günlük kanalına gönderilir.</p>
+    <!--/icerik-->
+    <!--icerik-yok-->
+    <p>Bu botta mesaj içeriğini okuma kapalı. Bot bir mesajın yazıldığını ve kimin yazdığını görür ama metnini okuyamaz; yalnızca kendisine yazılan komutları ve kendisini etiketleyen mesajları okur.</p>
+    <!--/icerik-yok-->
+
+    <!--yz-->
+    <h2 id="google">Google'a ne gider</h2>
+    <p>Yapay zekâ özellikleri Google'ın Gemini hizmetini kullanır. Yalnızca şunlar gönderilir:</p>
+    <ul>
+      <li><b><code>/sor</code>:</b> sorunun metni. Cevabı yanıtlayarak sürdürürsen o konuşmanın önceki soru ve cevapları da.</li>
+      <!--icerik-->
+      <li><b><code>/ozetle</code>:</b> kanalın son mesajları (en çok 100 mesaj, toplam 15.000 karakter), yazanların sunucudaki adlarıyla. Varsayılan olarak kapalıdır; yönetici <code>/ayarla</code> ile açar.</li>
+      <!--/icerik-->
+      <!--gorsel-->
+      <li><b>Görsel denetimi:</b> denetlenen mesajdaki resimler (en çok 4) ve mesajın metni. Varsayılan olarak kapalıdır; yönetici <code>/koruma</code> ile açar.</li>
+      <!--/gorsel-->
+      <li><b>Oyun incelemeleri:</b> yalnızca mağaza bilgileri; üyelerle ilgili hiçbir şey gönderilmez.</li>
+    </ul>
+    <p>Kullanıcı ya da sunucu kimliği gönderilmez. Google, ücretsiz katmanda gönderilen metni ürünlerini geliştirmek için kullanabilir; bu yüzden sorulara kişisel bilgi yazma.</p>
+    <!--/yz-->
+
+    <!--instagram-->
+    <h2 id="instagram">Instagram</h2>
+    <p>Instagram bildirimleri için bot, takip edilen herkese açık hesapların adını Meta'ya sorar. Discord üyeleriyle ilgili bir şey gönderilmez.</p>
+    <!--/instagram-->
+
+    <h2 id="silme">Verini sildirmek</h2>
+    <ul>
+      <li>Yönetici, bir üyenin uyarılarını <code>/uyari</code> ile silebilir; bildirimleri ve korumaları kendi komutlarından kapatabilir.</li>
+      <li>Botu sunucudan çıkarmak kayıtları kendiliğinden silmez.</li>
+      <li>Sunucunun ya da kendi kayıtlarının silinmesini istersen <a href="https://github.com/Helyosfer/voyager-bot/issues" rel="noopener">GitHub'da bir kayıt aç</a>. O sayfa herkese açıktır; kişisel bilgi yazma.</li>
+    </ul>
+
+    <h2 id="site">Bu site</h2>
+    <p>Site çerez kullanmaz, izleme betiği çalıştırmaz ve başka sitelerden dosya yüklemez.</p>
+
+    <h2 id="sartlar">Kullanım şartları</h2>
+    <ul>
+      <li>Voyager özgür yazılımdır (GPL-3.0) ve hiçbir garanti olmadan sunulur. Kesintisiz çalışacağı sözü verilmez.</li>
+      <!--yz-->
+      <li>Yapay zekâ cevapları ve incelemeleri yanlış olabilir; önemli bir konuda tek kaynak olarak kullanma. Günlük soru hakkı sınırlıdır ve bütün sunucular arasında paylaşılır.</li>
+      <!--/yz-->
+      <li>Botu sunucuna ekleyen ve ayarlayan sen olduğun için koruma, ceza ve bildirim ayarlarının sonuçlarından sen sorumlusun.</li>
+      <li>Botu Discord'un kurallarına aykırı işler için ya da ona zarar vermek için kullanma.</li>
+      <li>Sorun ve istekler için: <a href="https://github.com/Helyosfer/voyager-bot/issues" rel="noopener">GitHub</a>.</li>
+    </ul>
+  </div>
+</main>
+
+<footer>
+  <div class="container">
+    <span>Voyager · <a href="https://helyosfer.me" rel="noopener">Helyosfer</a></span>
+    <a href="/">Ana sayfa</a>
+    <a href="https://github.com/Helyosfer/voyager-bot/issues" rel="noopener">Destek</a>
+    <a href="https://github.com/Helyosfer/voyager-bot" rel="noopener">GitHub</a>
+  </div>
+</footer>
+</body>
+</html>

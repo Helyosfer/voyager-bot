@@ -10,6 +10,7 @@ const {
   escapeMarkdown,
 } = require('discord.js');
 const topluluk = require('../topluluk');
+const { logGonder, hataMetni } = require('../yardimci');
 
 const { islemde } = topluluk;
 const GEREKLI = [
@@ -36,6 +37,21 @@ const rolAdi = (r) => `@${escapeMarkdown(r.name)}`;
 const DENETIM_UYARISI =
   'Denetim kaydını okuyamadım (bende **Denetim Kaydını Görüntüle** izni yok). Bu yüzden eski kurulumların oluşturduklarının bir kısmı listede olmayabilir; izni verip komutu yeniden çalıştırabilirsin.';
 
+// Rollerin neden silinmeyeceği: botun rolünün üstündeler ya da komutu kullananın kendi rolünün
+// altında değiller (kendi eliyle de silemeyeceği bir rolü bot üzerinden sildiremez)
+function silinmemeSebebi(plan) {
+  const yetkisiz = plan.yetkisiz ?? [];
+  const bot = plan.dokunulamayan.length - yetkisiz.length;
+  return [
+    bot ? `-# ${yetkisiz.length ? `${bot} rol` : 'Bunlar'} benim rolümün üstünde. Silmemi istiyorsan Voyager rolünü rol listesinde üstlerine taşı.` : null,
+    yetkisiz.length
+      ? `-# ${bot ? adListesi(yetkisiz.map(rolAdi)) : 'Bunlar'}: senin en yüksek rolünle aynı sırada ya da daha yukarıda. Bunları yalnızca sunucu sahibi ya da daha üst roldeki bir yönetici sildirebilir.`
+      : null,
+  ]
+    .filter(Boolean)
+    .join('\n');
+}
+
 // "Emin misin?" kartı: silinecek her şey adıyla gösterilir
 function onizleme(plan, buKanal) {
   const embed = new EmbedBuilder()
@@ -56,10 +72,7 @@ function onizleme(plan, buKanal) {
   if (plan.kanallar.length) embed.addFields({ name: `Kanallar (${plan.kanallar.length})`, value: adListesi(plan.kanallar.map(kanalAdi)) });
   if (plan.roller.length) embed.addFields({ name: `Roller (${plan.roller.length})`, value: adListesi(plan.roller.map(rolAdi)) });
   if (plan.dokunulamayan.length) {
-    embed.addFields({
-      name: '⚠️ Silemeyeceğim roller',
-      value: `${adListesi(plan.dokunulamayan.map(rolAdi))}\n-# Bunlar benim rolümün üstünde. Silmemi istiyorsan Voyager rolünü rol listesinde üstlerine taşı.`.slice(0, 1024),
-    });
+    embed.addFields({ name: '⚠️ Silemeyeceğim roller', value: `${adListesi(plan.dokunulamayan.map(rolAdi))}\n${silinmemeSebebi(plan)}`.slice(0, 1024) });
   }
   if (plan.denetimOkunamadi) embed.addFields({ name: '⚠️ Eksik olabilir', value: DENETIM_UYARISI });
   return embed;
@@ -69,7 +82,14 @@ function sonucKarti(sonuc) {
   const embed = new EmbedBuilder()
     .setTitle(sonuc.hatalar.length ? '⚠️ Bir kısmı silinemedi' : '✅ Kurulum silindi')
     .setColor(sonuc.hatalar.length ? 0xfee75c : 0x57f287)
-    .setDescription(`${sonuc.silinen} öğe silindi.${sonuc.hatalar.length ? ' Silinemeyenler kayıtta kaldı: komutu yeniden çalıştırınca yine listelenir.' : ''}`);
+    .setDescription(
+      [
+        `${sonuc.silinen} öğe silindi.${sonuc.hatalar.length ? ' Silinemeyenler kayıtta kaldı: komutu yeniden çalıştırınca yine listelenir.' : ''}`,
+        sonuc.atlanan ? `ℹ️ Sen onaylarken ${sonuc.atlanan} öğe daha silinebilir hale geldi; onları önizlemede görmediğin için silmedim. Komutu yeniden çalıştırınca listelenir.` : null,
+      ]
+        .filter(Boolean)
+        .join('\n'),
+    );
   if (sonuc.hatalar.length) {
     const ilk = sonuc.hatalar.slice(0, 8).map((h) => `• ${escapeMarkdown(h)}`);
     if (sonuc.hatalar.length > 8) ilk.push(`… ve ${sonuc.hatalar.length - 8} tane daha`);
@@ -104,10 +124,10 @@ module.exports = {
 
     // Denetim kaydını okumak birkaç saniye sürebilir
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-    const plan = await topluluk.silmePlani(guild);
+    const plan = await topluluk.silmePlani(guild, interaction.member);
     if (!plan.toplam) {
       const metin = plan.dokunulamayan.length
-        ? `Silebileceğim bir şey kalmadı. Şu roller benim rolümün üstünde olduğu için silemiyorum: ${adListesi(plan.dokunulamayan.map(rolAdi))}. Voyager rolünü üstlerine taşıyıp yeniden dene.`
+        ? `Silebileceğim bir şey kalmadı. Şu rolleri silemiyorum: ${adListesi(plan.dokunulamayan.map(rolAdi))}.\n${silinmemeSebebi(plan)}`
         : '✅ Bu sunucuda `/sunucukur` ile oluşturduğum ve hâlâ duran bir kanal ya da rol yok.';
       return interaction.editReply({ content: plan.denetimOkunamadi ? `${metin}\n⚠️ ${DENETIM_UYARISI}` : metin });
     }
@@ -127,13 +147,33 @@ module.exports = {
     if (islemde.has(guild.id)) {
       return secim.update({ content: '⏳ Bu sunucuda şu an bir kurulum ya da silme sürüyor. Bitmesini bekle.', embeds: [], components: [] });
     }
-
-    await secim.update({ content: '⏳ Siliniyor…', embeds: [], components: [] });
-    // Onay beklenirken sunucu değişmiş olabilir; plan güncel haline göre yeniden çıkarılır
-    const sonuc = await topluluk.sil(guild, await topluluk.silmePlani(guild), interaction.user.tag, {
-      ilerleme: (metin) => secim.editReply({ content: metin }),
-      sonaBirak: interaction.channelId,
-    });
+    // İşaret, onayın hemen ardından (araya hiçbir bekleme girmeden) konur: aşağıdaki denetim kaydı taraması
+    // saniyeler sürer ve o sırada başka bir kurulum ya da silme başlayamamalı. Yalnızca burada kaldırılır.
+    islemde.add(guild.id);
+    let sonuc;
+    try {
+      await secim.update({ content: '⏳ Siliniyor…', embeds: [], components: [] });
+      // Onay beklenirken sunucu değişmiş olabilir; plan güncel haline göre yeniden çıkarılır. Ama yalnızca
+      // kullanıcının önizlemede gördüğü (ve onayladığı) öğeler silinir.
+      const guncel = topluluk.onizlenenler(await topluluk.silmePlani(guild, interaction.member), topluluk.planKimlikleri(plan));
+      sonuc = await topluluk.sil(guild, guncel, interaction.user.tag, {
+        ilerleme: (metin) => secim.editReply({ content: metin }),
+        sonaBirak: interaction.channelId,
+      });
+    } finally {
+      islemde.delete(guild.id);
+    }
+    // Toplu silme sunucunun günlüğüne de yazılır (günlük kanalı kurulumla birlikte silindiyse yazılamaz)
+    console.log(`/sunucusil: ${guild.id} · ${interaction.user.id} · ${sonuc.silinen} öğe silindi, ${sonuc.hatalar.length} silinemedi`);
+    await logGonder(guild, {
+      baslik: 'Sunucu kurulumu silindi',
+      renk: 0xed4245,
+      yetkili: interaction.user,
+      ek: [
+        { name: 'Silinen', value: `${sonuc.silinen} öğe`, inline: true },
+        { name: 'Silinemeyen', value: `${sonuc.hatalar.length} öğe`, inline: true },
+      ],
+    }).catch((hata) => console.error('/sunucusil günlüğe yazılamadı:', hataMetni(hata)));
     // Komutun yazıldığı kanal silindiyse cevap artık güncellenemez
     return secim.editReply({ content: '', embeds: [sonucKarti(sonuc)] }).catch(() => {});
   },

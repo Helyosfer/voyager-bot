@@ -1,5 +1,6 @@
 // Haber bildirimleri: haber sitelerinin RSS/Atom beslemelerini düzenli aralıklarla
 // okur, yeni haberleri seçilen kanala gönderir. Ayarlar /haber komutuyla yapılır.
+const crypto = require('node:crypto');
 const dns = require('node:dns').promises;
 const http = require('node:http');
 const https = require('node:https');
@@ -11,7 +12,7 @@ const { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder } = require('
 const { oku, yaz, ayarlariGetir } = require('./depo');
 const { ayristir } = require('./haber-ayristir');
 const { agHatasi } = require('./ag');
-const { baglantisiz, sahibinToplami } = require('./yardimci');
+const { baglantisiz, sahibinToplami, hataMetni } = require('./yardimci');
 
 const KONTROL_ARALIGI = 10 * 60_000;
 const SUNUCU_BASI_SINIR = 15;
@@ -70,17 +71,25 @@ async function indir(adres, kalanYonlendirme = 3) {
   if (u.protocol !== 'http:' && u.protocol !== 'https:') throw new Error('Yalnızca http ve https adresleri kabul edilir');
   if (u.port || u.username || u.password) throw new Error('Port ya da kullanıcı bilgisi içeren adresler kabul edilmez');
 
-  const kayitlar = await dns.lookup(u.hostname, { all: true });
-  if (!kayitlar.length || !kayitlar.every((k) => herkeseAcik(k.address, k.family))) {
-    throw new Error('Bu adrese bağlanılamıyor');
-  }
-  const hedef = kayitlar[0];
-
-  // Bağlantı, cevap ve gövdenin tamamı için tek bir süre sınırı (aşağıdaki "timeout"
-  // yalnızca bağlantının sessiz kaldığı süreyi ölçer)
+  // Ad çözümleme, bağlantı, cevap ve gövdenin tamamı için tek bir süre sınırı (aşağıdaki "timeout"
+  // yalnızca bağlantının sessiz kaldığı süreyi ölçer). Ad çözümleme de sınırın içindedir: cevap
+  // vermeyen bir ad sunucusu kontrol döngüsünü süresiz bekletemesin.
   let istek;
-  const sure = setTimeout(() => istek?.destroy(new Error('Zaman aşımı')), INDIRME_SURESI);
+  let hedef;
+  let sureDoldu;
+  const dolunca = new Promise((_, reddet) => (sureDoldu = reddet));
+  dolunca.catch(() => {}); // Süre, yarışan bir iş yokken dolarsa yakalanmamış hata sayılmasın
+  const sure = setTimeout(() => {
+    const hata = new Error('Zaman aşımı');
+    sureDoldu(hata);
+    istek?.destroy(hata);
+  }, INDIRME_SURESI);
   try {
+    const kayitlar = await Promise.race([dns.lookup(u.hostname, { all: true }), dolunca]);
+    if (!kayitlar.length || !kayitlar.every((k) => herkeseAcik(k.address, k.family))) {
+      throw new Error('Bu adrese bağlanılamıyor');
+    }
+    hedef = kayitlar[0];
     return await tekIstek();
   } finally {
     clearTimeout(sure);
@@ -203,22 +212,47 @@ async function beslemeBul(girdi) {
 }
 
 // Ağ hatalarını kullanıcıya gösterilecek kısa bir açıklamaya çevirir
+const KENDI_HATALARIMIZ = /^(Yalnızca http|Port ya da|Bu adrese bağlanılamıyor|Çok fazla yönlendirme|HTTP \d{3}$|Sayfa çok büyük|Bağlantı yarıda|Sayfa işlenemedi)/;
 function hataAciklamasi(hata) {
   if (['ENOTFOUND', 'EAI_AGAIN', 'ERR_INVALID_URL'].includes(hata.code)) return 'böyle bir site bulunamadı.';
   if (/certificate|altnames|CERT_/i.test(`${hata.code} ${hata.message}`)) return 'sitenin güvenlik sertifikası geçersiz.';
   if (['ECONNRESET', 'ECONNREFUSED', 'ETIMEDOUT', 'EHOSTUNREACH'].includes(hata.code) || hata.message === 'Zaman aşımı') {
     return 'site cevap vermedi ya da bağlantıyı kesti.';
   }
-  return hata.message;
+  // indir()'in kendi yazdığı açıklamalar (engelli adres, boyut, yönlendirme, HTTP durumu) olduğu gibi gösterilir;
+  // beklenmeyen hataların iç metni kullanıcıya gösterilmez, kayda yazılır (VGR-22, VGR-63)
+  if (KENDI_HATALARIMIZ.test(hata.message ?? '')) return hata.message;
+  console.error('Haber kaynağı indirilemedi:', hataMetni(hata));
+  return 'sayfa alınamadı. Adresi denetleyip biraz sonra yeniden dene.';
 }
 
 // --- Takip listesi: { [sunucuId]: [{ adres, ad }] } ---
 const liste = (sunucuId) => oku('haber', {})[sunucuId] ?? [];
 const takipEdilenler = () => [...new Set(Object.values(oku('haber', {})).flat().map((b) => b.adres))];
 
+// "Görüldü" listesinde haberin kimliği değil, kimliğin kısa bir özeti saklanır. Kimlik (guid) beslemeden
+// gelir ve uzunluğu sınırsızdır: olduğu gibi saklanırsa kötü niyetli bir besleme durum dosyasını
+// megabaytlarca şişirir ve dosya her okunup yazıldığında bütün bot bekler.
+const OZET_ONEKI = 'h:';
+const OZET_BICIMI = /^h:[0-9a-f]{24}$/;
+const kimlikOzeti = (kimlik) => `${OZET_ONEKI}${crypto.createHash('sha256').update(String(kimlik)).digest('hex').slice(0, 24)}`;
+// Eski sürümün yazdığı ham kimlikler de özete çevrilir: mevcut kaynaklar eski haberleri yeniden duyurmaz,
+// dosyadaki uzun kimlikler de ilk yazmada kısalır.
+const ozetle = (kayit) => (OZET_BICIMI.test(kayit) ? kayit : kimlikOzeti(kayit));
+
 function gorulduIsaretle(adres, haberler) {
   const durum = oku('haber-durum', {});
-  durum[adres] = [...new Set([...haberler.map((h) => h.kimlik), ...(durum[adres] ?? [])])].slice(0, GORULEN_SINIRI);
+  durum[adres] = [...new Set([...haberler.map((h) => kimlikOzeti(h.kimlik)), ...(durum[adres] ?? []).map(ozetle)])].slice(0, GORULEN_SINIRI);
+  yaz('haber-durum', durum);
+}
+
+// Artık hiçbir sunucunun takip etmediği kaynakların "görüldü" listeleri silinir; yoksa durum dosyası
+// eklenip çıkarılan her adresle büyür. Kaynak yeniden eklenirse ekle() listeyi baştan kurar.
+function durumuBuda(takipte) {
+  const durum = oku('haber-durum', {});
+  const fazla = Object.keys(durum).filter((adres) => !takipte.has(adres));
+  if (!fazla.length) return;
+  for (const adres of fazla) delete durum[adres];
   yaz('haber-durum', durum);
 }
 
@@ -355,9 +389,10 @@ async function kaynagiIsle(adres, okuyucu) {
   if (Date.now() - basladi > YAVAS_SURE) sorunSayisi.set(adres, (sorunSayisi.get(adres) ?? 0) + 1);
   else sorunSayisi.delete(adres);
 
-  const gorulen = oku('haber-durum', {})[adres];
+  const kayitli = oku('haber-durum', {})[adres];
+  const gorulen = kayitli && new Set(kayitli.map(ozetle));
   // Besleme en yeniyi başa koyar; duyurulurken eskiden yeniye sıralanır
-  const yeniler = gorulen ? besleme.haberler.filter((h) => !gorulen.includes(h.kimlik)).slice(0, KONTROL_BASI_HABER).reverse() : [];
+  const yeniler = gorulen ? besleme.haberler.filter((h) => !gorulen.has(kimlikOzeti(h.kimlik))).slice(0, KONTROL_BASI_HABER).reverse() : [];
   // Önce işaretlenir: gönderim sırasında bot kapanırsa aynı haber iki kez duyurulmasın
   gorulduIsaretle(adres, besleme.haberler);
   for (const haber of yeniler) await duyur(adres, haber);
@@ -370,6 +405,7 @@ async function kontrolEt(okuyucu = beslemeOku) {
   // Takipten çıkan kaynakların sayacı birikmesin
   const takipKumesi = new Set(takipte);
   for (const adres of sorunSayisi.keys()) if (!takipKumesi.has(adres)) sorunSayisi.delete(adres);
+  durumuBuda(takipKumesi);
 
   const sira = takipte.filter((adres) => (sorunSayisi.get(adres) ?? 0) < SORUN_ESIGI || tur % SEYREK_TUR === 0);
   let siradaki = 0;
@@ -404,5 +440,5 @@ function baslat(discordClient) {
 module.exports = {
   baslat, liste, ekle, cikar, bul, rolAyarla, kontrolEt, bildirimMesaji, SUNUCU_BASI_SINIR, SAHIP_BASI_SINIR, TOPLAM_SINIR, KONTROL_ARALIGI,
   // Yalnızca testler kullanır
-  indir, ayristir, incele, beslemeBul, herkeseAcik,
+  indir, ayristir, incele, beslemeBul, herkeseAcik, kimlikOzeti,
 };

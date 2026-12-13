@@ -1,11 +1,15 @@
 // /oyun, /yayin, /haber ve /instagram komutlarının ortak parçaları.
 //
-// Her bildirim komutunda tek bir "ayar" alt komutu vardır: seçeneksiz yazılırsa mevcut ayarları
-// gösterir, seçenek verilirse yalnızca verilenleri değiştirir. Kanal, rol ve "kaldır" seçenekleri
-// ile bunların denetimi burada; komuta özel seçenekler komutun kendi dosyasında.
+// Her bildirim komutunda bir "ayar" alt komutu vardır: seçeneksiz yazılırsa mevcut ayarları gösterir,
+// seçenek verilirse yalnızca verilenleri değiştirir. Listesi olan komutlarda (haber, yayın, Instagram)
+// tek bir kaynağın, yayıncının ya da hesabın rolü ayrı "rol" alt komutundadır.
+//
+// Bütün komutlarda aynı kural: bir ayarı kaldırmak için o ayarın alt komutundaki "kaldir" seçeneği,
+// listeden bir şey çıkarmak için "cikar" kullanılır. Kanal, rol ve "kaldır" seçenekleri ile bunların
+// denetimi burada; komuta özel seçenekler komutun kendi dosyasında.
 const { ChannelType, MessageFlags, PermissionFlagsBits } = require('discord.js');
 const { ayarKaydet, ayarlariGetir } = require('./depo');
-const { yazabilirMi, etiketEngeli } = require('./yardimci');
+const { yazabilirMi, kullaniciYazabilirMi, etiketEngeli } = require('./yardimci');
 
 const kanalSecenegi = (aciklama) => (o) =>
   o.setName('kanal').setDescription(aciklama).addChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement);
@@ -15,11 +19,23 @@ const kaldirSecenegi = (o) =>
     .setName('kaldir')
     .setDescription('Bir ayarı kaldırır')
     .addChoices({ name: 'Rol etiketlemesini kaldır', value: 'rol' }, { name: 'Bildirimleri kapat (kanalı kaldır)', value: 'kanal' });
+// "rol" alt komutunun kaldır seçeneği: kaynağın, yayıncının ya da hesabın kendi rolü kalkar, genel rol etiketlenir
+const ogeKaldirSecenegi = (o) =>
+  o.setName('kaldir').setDescription('Bir ayarı kaldırır').addChoices({ name: 'Kendi rolünü kaldır (genel rol etiketlenir)', value: 'rol' });
+// Ayar kartlarının alt bilgisinde, ayarın nasıl kaldırılacağı
+const KALDIRMA_IPUCU = 'Kaldırmak için: kaldir seçeneği';
 
 // Bot bu kanala bildirim kartı gönderebilir mi? Gönderemiyorsa sebebi
 function kanalEngeli(kanal) {
   if (yazabilirMi(kanal, [PermissionFlagsBits.EmbedLinks])) return null;
   return `${kanal} kanalına yazamıyorum. Bana orada Kanalı Görüntüle, Mesaj Gönder ve Bağlantı Yerleştir izinlerini ver.`;
+}
+
+// Bildirim kanalını seçen kişi o kanalı görüp oraya yazabiliyor olmalı; yoksa kendi yazamadığı bir kanala
+// (ör. duyurular, yalnızca yetkililerin gördüğü bir kanal) botun bildirimlerini yönlendirmiş olur.
+function kullaniciEngeli(interaction, kanal) {
+  if (kullaniciYazabilirMi(interaction, kanal)) return null;
+  return `${kanal} kanalında **Kanalı Görüntüle** ve **Mesaj Gönder** iznin yok. Bildirimleri yalnızca kendin de yazabildiğin bir kanala yönlendirebilirsin.`;
 }
 
 // Rol bildirimlerde etiketlenebilir mi? engel: seçilemez. uyari: seçilir ama etiket bildirim göndermez.
@@ -43,7 +59,7 @@ function kanalVeRol(interaction, anahtarlar, ad) {
   const kaldir = interaction.options.getString('kaldir');
   if (kanal && kaldir === 'kanal') return { hata: 'Aynı anda hem kanal seçip hem kanalı kaldıramazsın.' };
   if (rol && kaldir === 'rol') return { hata: 'Aynı anda hem rol seçip hem rolü kaldıramazsın.' };
-  const kanalSorunu = kanal && kanalEngeli(kanal);
+  const kanalSorunu = kanal && (kanalEngeli(kanal) ?? kullaniciEngeli(interaction, kanal));
   if (kanalSorunu) return { hata: kanalSorunu };
   const rolDurumu = rol ? rolDenetle(interaction, rol) : {};
   if (rolDurumu.engel) return { hata: rolDurumu.engel };
@@ -69,13 +85,13 @@ function kanalVeRol(interaction, anahtarlar, ad) {
   return { satirlar };
 }
 
-// Bildirim kanalı hiç seçilmemişse, komutun yazıldığı kanal (bot oraya kart gönderebiliyorsa)
-// kendiliğinden bildirim kanalı olur. Yapılanı anlatan satır ya da null döner.
+// Bildirim kanalı hiç seçilmemişse, komutun yazıldığı kanal (bot oraya kart gönderebiliyor, komutu kullanan
+// da oraya yazabiliyorsa) kendiliğinden bildirim kanalı olur. Yapılanı anlatan satır ya da null döner.
 function kanalVarsay(interaction, anahtar, komutAdi) {
   const sunucuId = interaction.guildId;
   if (ayarlariGetir(sunucuId)[anahtar]) return null;
   const kanal = interaction.channel;
-  if (!kanal || kanal.isThread?.() || ![ChannelType.GuildText, ChannelType.GuildAnnouncement].includes(kanal.type) || kanalEngeli(kanal)) {
+  if (!kanal || kanal.isThread?.() || ![ChannelType.GuildText, ChannelType.GuildAnnouncement].includes(kanal.type) || kanalEngeli(kanal) || kullaniciEngeli(interaction, kanal)) {
     return `ℹ️ Bildirimlerin gelmesi için \`/${komutAdi} ayar kanal:\` ile bir kanal seç.`;
   }
   ayarKaydet(sunucuId, anahtar, kanal.id);
@@ -89,4 +105,4 @@ const ayarCevabi = (interaction, satirlar, kart) =>
 // Rol satırı: kendi rolü olan kayıtta o rol, yoksa genel rol kullanıldığı söylenir
 const rolEtiketi = (kayitRolu) => (kayitRolu ? ` → <@&${kayitRolu}>` : '');
 
-module.exports = { kanalSecenegi, rolSecenegi, kaldirSecenegi, kanalEngeli, rolDenetle, kanalVeRol, kanalVarsay, ayarCevabi, rolEtiketi };
+module.exports = { kanalSecenegi, rolSecenegi, kaldirSecenegi, ogeKaldirSecenegi, KALDIRMA_IPUCU, kanalEngeli, kullaniciEngeli, rolDenetle, kanalVeRol, kanalVarsay, ayarCevabi, rolEtiketi };

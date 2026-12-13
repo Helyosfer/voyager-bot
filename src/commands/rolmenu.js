@@ -1,5 +1,5 @@
 const { SlashCommandBuilder, PermissionFlagsBits, InteractionContextType, ChannelType, MessageFlags } = require('discord.js');
-const { yazabilirMi, rolVermeEngeli, logGonder } = require('../yardimci');
+const { yazabilirMi, kullaniciYazabilirMi, rolVermeEngeli, logGonder } = require('../yardimci');
 const rolmenu = require('../rolmenu');
 
 const komut = new SlashCommandBuilder()
@@ -37,7 +37,11 @@ module.exports = {
       return cevapla('❌ Rol verebilmem için bana Rolleri Yönet iznini ver.');
     }
     if (!kanal?.isTextBased() || !yazabilirMi(kanal, [PermissionFlagsBits.EmbedLinks])) {
-      return cevapla(`❌ ${kanal ?? 'Bu kanal'} kanalına yazamıyorum. Bana Kanalı Gör, Mesaj Gönder ve Bağlantı Yerleştir izinlerini ver.`);
+      return cevapla(`❌ ${kanal ? `${kanal} kanalına` : 'Bu kanala'} yazamıyorum. Bana Kanalı Görüntüle, Mesaj Gönder ve Bağlantı Yerleştir izinlerini ver.`);
+    }
+    // Kendi yazamadığı bir kanala (ör. duyurular) bot üzerinden resmi görünümlü bir kart attıramasın
+    if (!kullaniciYazabilirMi(interaction, kanal)) {
+      return cevapla(`❌ ${kanal} kanalında **Kanalı Görüntüle** ve **Mesaj Gönder** iznin yok. Menüyü yalnızca kendin de yazabildiğin bir kanala kurabilirsin.`);
     }
 
     const mesaj = await kanal.send(

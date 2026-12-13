@@ -22,7 +22,7 @@ function kart(sunucuId) {
         instagram.hazir() ? null : '⚠️ Instagram bağlantısı kurulmamış; bildirimler çalışmıyor.',
         `**Kanal:** ${ayar.instagramKanali ? `<#${ayar.instagramKanali}>` : 'ayarlanmadı (bildirimler kapalı)'}`,
         `**Etiketlenecek rol:** ${ayar.instagramRol ? `<@&${ayar.instagramRol}>` : 'yok'}`,
-        'Kendi rolü olan hesap (→ ile gösterilir) genel rol yerine onu etiketler.',
+        'Kendi rolü olan hesap (→ ile gösterilir) genel rol yerine onu etiketler. Hesaba rol vermek için: `/instagram rol`.',
       ]
         .filter(Boolean)
         .join('\n'),
@@ -33,18 +33,19 @@ function kart(sunucuId) {
         hesaplar.map((h) => `[${duzAd(h.ad)}](https://www.instagram.com/${h.giris}/)${ortak.rolEtiketi(h.rol)}`).join(' · ').slice(0, 1000) ||
         'Henüz hesap eklenmemiş. `/instagram ekle` ile ekle.',
     })
-    .setFooter({ text: `Hesaplar yaklaşık ${dakika} dakikada bir kontrol edilir · Değiştirmek için: /instagram ayar` });
+    .setFooter({ text: `Hesaplar yaklaşık ${dakika} dakikada bir kontrol edilir · Değiştirmek için: /instagram ayar · /instagram rol · ${ortak.KALDIRMA_IPUCU}` });
 }
 
-// Tek bir hesabın rolü: /instagram ayar hesap:<hesap> rol:<rol> ya da kaldir:rol
+// Tek bir hesabın rolü: /instagram rol hesap:<hesap> rol:<rol> ya da kaldir:rol. Komutlar Discord'a yeniden
+// yüklenene kadar eski biçim (/instagram ayar hesap:) de buraya gelir.
 function hesapRolu(interaction, girdi) {
   const rol = interaction.options.getRole('rol');
   const kaldir = interaction.options.getString('kaldir');
   if (interaction.options.getChannel('kanal') || kaldir === 'kanal' || interaction.options.getBoolean('test')) {
-    return { hata: 'Hesap seçtiğinde yalnızca o hesabın rolü değiştirilebilir. Diğer ayarlar için `hesap` seçeneğini boş bırak.' };
+    return { hata: 'Hesap seçtiğinde yalnızca o hesabın rolü değiştirilebilir. Kanal ve deneme için `/instagram ayar` kullan.' };
   }
   if (rol && kaldir === 'rol') return { hata: 'Aynı anda hem rol seçip hem rolü kaldıramazsın.' };
-  if (!rol && kaldir !== 'rol') return { hata: 'Hesaba ne yapılacağını seç: `rol` ile bir rol ver ya da `kaldir:Rol etiketlemesini kaldır` ile genel role döndür.' };
+  if (!rol && kaldir !== 'rol') return { hata: 'Hesaba ne yapılacağını seç: `rol` ile bir rol ver ya da `kaldir:Kendi rolünü kaldır` ile genel role döndür.' };
   const durum = rol ? ortak.rolDenetle(interaction, rol) : {};
   if (durum.engel) return { hata: durum.engel };
   const kayit = instagram.rolAyarla(interaction.guildId, girdi, rol?.id ?? null);
@@ -81,10 +82,17 @@ module.exports = {
         .setName('ayar')
         .setDescription('Ayarları ve takip listesini gösterir; seçenek verirsen yalnızca onları değiştirir')
         .addChannelOption(ortak.kanalSecenegi('Gönderi bildirimlerinin gönderileceği kanal'))
-        .addRoleOption(ortak.rolSecenegi('Yeni gönderide etiketlenecek rol (hesap seçersen yalnızca onun rolü)'))
-        .addStringOption(hesapSecenegi('Rolü değiştirilecek hesap (boş: bütün hesapların genel rolü)', false, true))
+        .addRoleOption(ortak.rolSecenegi('Yeni gönderide etiketlenecek genel rol (tek hesap için: /instagram rol)'))
         .addStringOption(ortak.kaldirSecenegi)
         .addBooleanOption((o) => o.setName('test').setDescription('Bildirim kanalına örnek bir bildirim gönderilsin mi?')),
+    )
+    .addSubcommand((s) =>
+      s
+        .setName('rol')
+        .setDescription('Bir hesaba genel rol yerine kendi rolünü verir ya da kaldırır')
+        .addStringOption(hesapSecenegi('Rolü değiştirilecek hesap', true, true))
+        .addRoleOption((o) => o.setName('rol').setDescription('Bu hesabın gönderilerinde etiketlenecek rol'))
+        .addStringOption(ortak.ogeKaldirSecenegi),
     )
     .addSubcommand((s) =>
       s
@@ -97,7 +105,7 @@ module.exports = {
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
     .setContexts(InteractionContextType.Guild),
 
-  // hesap seçeneğine yazarken takip edilenler önerilir (ayar ve cikar'da)
+  // hesap seçeneğine yazarken takip edilenler önerilir (rol ve cikar'da)
   async autocomplete(interaction) {
     const yazilan = interaction.options.getFocused().trim().toLowerCase();
     const oneriler = instagram
@@ -113,7 +121,7 @@ module.exports = {
     const sunucuId = interaction.guildId;
     const cevapla = (content) => interaction.reply({ content, flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
 
-    if (alt === 'ayar') {
+    if (alt === 'ayar' || alt === 'rol') {
       const girdi = interaction.options.getString('hesap');
       const { hata, satirlar } = girdi ? hesapRolu(interaction, girdi) : ortak.kanalVeRol(interaction, ANAHTARLAR, 'Instagram bildirimleri');
       if (hata) return cevapla(`❌ ${hata}`);

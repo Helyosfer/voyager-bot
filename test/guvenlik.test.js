@@ -16,7 +16,7 @@ const VERI = fs.mkdtempSync(path.join(os.tmpdir(), 'voyager-test-'));
 const PORT = 20000 + Math.floor(Math.random() * 20000);
 process.env.VERI_KLASORU = VERI;
 process.env.YAYIN_PORT = String(PORT);
-process.env.CLIENT_ID = '0';
+process.env.CLIENT_ID = '100000000000000000'; // Site yalnızca gerçek biçimde bir uygulama kimliğiyle davet bağlantısı verir (KD-43)
 process.env.GEMINI_API_KEY = 'test-anahtari';
 process.env.GEMINI_MODEL = 'test-modeli';
 // Bağlantı anahtarları boş bırakılır: platformlar ve Instagram "kurulmamış" sayılır
@@ -220,7 +220,7 @@ test('etiketlenecek rolü seçen o rolü etiketleyebiliyor olmalı', () => {
 });
 
 // --- Acil durum kilidi ---
-test('üst üste binen /kilit kapat ve /kilit ac: yalnızca biri çalışır, yedek ezilmez', async () => {
+test('üst üste binen /kilit baslat ve /kilit bitir: yalnızca biri çalışır, yedek ezilmez', async () => {
   const kilit = src('kilit');
   const guild = {
     id: 'kilit-sunucusu',
@@ -242,7 +242,7 @@ test('üst üste binen /kilit kapat ve /kilit ac: yalnızca biri çalışır, ye
   assert.equal(kilit.kilitli(guild.id), false);
 });
 
-test('/kilit kapat: "İzinleri Yönet" satırı verilemese de kanal botun elindeki izinlerle kilitlenir', async () => {
+test('/kilit baslat: "İzinleri Yönet" satırı verilemese de kanal botun elindeki izinlerle kilitlenir', async () => {
   const kilit = src('kilit');
   const yetkiYok = Object.assign(new Error('Missing Permissions'), { code: 50013 });
   const yazilan = [];
@@ -513,7 +513,7 @@ test('/sor: anahtar başlıkta gider, cevap etiket ve gizli bağlantı içeremez
     global.fetch = async (adres, secenek) => {
       const govde = JSON.parse(secenek.body);
       govdeler.push(govde);
-      if (govde.generationConfig.thinkingConfig) return { ok: false, status: 400, json: async () => ({ error: { status: 'INVALID_ARGUMENT' } }) };
+      if (govde.generationConfig.thinkingConfig) return { ok: false, status: 400, json: async () => ({ error: { status: 'INVALID_ARGUMENT', message: 'Unknown name "thinkingConfig": cannot find field.' } }) };
       return { ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ text: 'tamam' }] } }] }) };
     };
     assert.equal((await yz.sor('s2', 'k6', 'soru')).cevap, 'tamam');
@@ -545,7 +545,7 @@ test('/sor: model sahte başlık ya da botun dipnot biçimini (-#) üretemez; ko
   // Bunlar başlık değil, değişmemeli
   for (const s of ['#### dört diyez', '#etiket ve C# dili', '- madde bir\n- madde iki', '1. adım\n2. adım']) assert.equal(temizle(s), s);
   // Kod bloğundaki yorum satırı olduğu gibi kalır, bloğun dışındaki başlık etkisizleştirilir
-  assert.equal(temizle('```py\n# yorum\nprint(1)\n```\n# dışarıda'), '```py\n# yorum\nprint(1)\n```\n\\# dışarıda');
+  assert.equal(temizle('```py\n# yorum\nprint(1)\n```\n# dışarıda'), '```py\n#\u200b yorum\nprint(1)\n```\n\\# dışarıda');
   // Kötü niyetli uzun ön ek dizisi hızlı işlenir (ReDoS yok)
   const bas = Date.now();
   temizle(`${'-   '.repeat(4000)}x\n${'> '.repeat(4000)}x`);
@@ -603,6 +603,8 @@ test('/sor yalnızca izin verilen sunucularda açık; cevap mesajı kimseyi etik
     await src('commands/sor').execute({
       guildId: 's3',
       user: { id: 'k9' },
+      member: { id: 'k9' },
+      channel: { permissionsFor: () => new PermissionsBitField([P.ViewChannel, P.SendMessages]) },
       options: { getString: () => '**kalın** [x](https://ornek.com)\nikinci satır', getBoolean: () => null },
       deferReply: async () => {},
       editReply: async (m) => gonderilen.push(m),
@@ -717,7 +719,7 @@ test('sayfada tek davet var: üç düğme de botu bütün özellikleri için ger
   const davetler = [...govde.matchAll(/discord\.com\/oauth2\/authorize[^"]*/g)].map((e) => e[0]);
   assert.equal(davetler.length, 3, 'üst menü, giriş ve sayfa sonu düğmeleri');
   assert.equal(new Set(davetler).size, 1, 'bütün düğmeler aynı davete gider');
-  const [, izin] = /^discord\.com\/oauth2\/authorize\?client_id=0&amp;scope=bot\+applications\.commands&amp;permissions=(\d+)$/.exec(davetler[0]);
+  const [, izin] = /^discord\.com\/oauth2\/authorize\?client_id=100000000000000000&amp;scope=bot\+applications\.commands&amp;permissions=(\d+)$/.exec(davetler[0]);
   const izinler = new PermissionsBitField(BigInt(izin));
   assert.ok(!govde.includes('{{'), 'doldurulmamış yer tutucu kalmamalı');
   // Moderasyon, günlük, rol işleri, /sunucukur, /kilit ve @everyone bildirimleri için gerekenlerin hepsi var
@@ -886,7 +888,7 @@ test('görsel denetimi: riskli resim sorulur, yakalanan silinir; aynı resim sor
   global.fetch = async (adres, secenek) => {
     if (String(adres).startsWith('https://cdn.discordapp.com/')) {
       const veri = Buffer.from(String(adres).split('/').pop());
-      return { ok: true, status: 200, headers: new Map(), arrayBuffer: async () => veri };
+      return { ok: true, status: 200, headers: new Map(), body: [veri] };
     }
     istekler.push(JSON.parse(secenek.body));
     return { ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ text: JSON.stringify(karar) }] } }] }) };
@@ -932,23 +934,26 @@ test('görsel denetimi: riskli resim sorulur, yakalanan silinir; aynı resim sor
     assert.equal(istekler.length, 1);
     assert.equal(tekrar.silindi, true);
 
-    // Model emin değilse ya da temiz derse dokunulmaz; temiz bulunan resim yeniden sorulmaz
+    // Model emin değilse dokunulmaz, ama görsel "temiz" de sayılmaz: yeniden gelirse yeniden sorulur
     karar = { dolandiricilik: true, guven: 40, tur: 'belirsiz', sebep: 'Emin değilim.' };
     const belirsiz = mesajYap({ resimler: ['b1.png', 'b2.png'], kisi: 'k3' });
     await gorsel.denetle(belirsiz, ayar);
     assert.equal(belirsiz.silindi, false);
     await gorsel.denetle(mesajYap({ resimler: ['b1.png', 'b2.png'], kisi: 'k3', kanal: 'c3' }), ayar);
-    assert.equal(istekler.length, 2, 'temiz sayılan resim yeniden sorulmaz');
+    assert.equal(istekler.length, 3, 'eşiğin altındaki karar görseli temiz saymaz');
 
     // Yeni üyenin tek resmi riskli sayılır. Gemma modelinde talimat resimlerle aynı istekte gider.
     yz.ayar.gorselModelleri = ['gemma-test'];
     karar = { dolandiricilik: false, guven: 90, tur: 'yok', sebep: 'Sıradan ekran görüntüsü.' };
     const yeni = mesajYap({ resimler: ['y1.png'], kisi: 'k4', yeni: true });
     await gorsel.denetle(yeni, ayar);
-    assert.equal(istekler.length, 3);
-    assert.equal(istekler[2].systemInstruction, undefined);
-    assert.ok(istekler[2].contents[0].parts.at(-1).text.startsWith(gorsel.TALIMAT));
+    assert.equal(istekler.length, 4);
+    assert.equal(istekler[3].systemInstruction, undefined);
+    assert.ok(istekler[3].contents[0].parts.at(-1).text.startsWith(gorsel.TALIMAT));
     assert.equal(yeni.silindi, false);
+    // Emin olarak temiz bulunan görsel yeniden sorulmaz
+    await gorsel.denetle(mesajYap({ resimler: ['y1.png'], kisi: 'k4', yeni: true }), ayar);
+    assert.equal(istekler.length, 4, 'temiz sayılan görsel yeniden sorulmaz');
   } finally {
     global.fetch = asil.fetch;
     console.log = asil.log;

@@ -8,13 +8,13 @@ const {
   EmbedBuilder,
   MessageFlags,
   PermissionFlagsBits,
-  PermissionsBitField,
 } = require('discord.js');
 const REHBER = require('../yardim-rehberi');
 const { GOREVLER, BASLANGIC } = require('../yardim-gorevler');
 const ISLEMLER = require('../yardim-islemler');
 const panel = require('../komut-paneli');
-const { hataMetni } = require('../yardimci');
+const { hataMetni, yetkiAdlari, komutKimlikleri } = require('../yardimci');
+const { ayarlariGetir } = require('../depo');
 
 const RENK = 0x5865f2;
 const ACIK_KALMA = 10 * 60 * 1000; // Menüler bu süre boyunca çalışır
@@ -27,7 +27,7 @@ const BOLUMLER = [
   { id: 'guvenlik', simge: '🚨', ad: 'Güvenlik', ozet: 'Spam, küfür ve dolandırıcılık filtresi; acil durum kilidi', komutlar: ['koruma', 'kilit'] },
   { id: 'bildirim', simge: '📣', ad: 'Bildirimler', ozet: 'Oyun fırsatları, canlı yayınlar, haberler', komutlar: ['oyun', 'yayin', 'haber', 'instagram'] },
   { id: 'topluluk', simge: '🎉', ad: 'Topluluk', ozet: 'Seviyeler, çekilişler, rol menüleri', komutlar: ['seviye', 'cekilis', 'rolmenu'] },
-  { id: 'sunucu', simge: '⚙️', ad: 'Sunucu ayarları', ozet: 'Günlük, hoş geldin, otomatik rol, hazır kurulum', komutlar: ['ayarla', 'sunucukur', 'sunucusil'] },
+  { id: 'sunucu', simge: '⚙️', ad: 'Sunucu ayarları', ozet: 'Log kanalı, hoş geldin, otomatik rol, hazır kurulum', komutlar: ['ayarla', 'sunucukur', 'sunucusil'] },
 ];
 const DIGER = { id: 'diger', simge: '📦', ad: 'Diğer', ozet: 'Diğer komutlar', komutlar: [] };
 // Bölüm menüsünün başındaki sayfalar
@@ -37,17 +37,6 @@ const OZEL_SAYFALAR = [
   { id: 'gorevler', simge: '📖', ad: 'Nasıl yapılır?', ozet: 'Adım adım rehberler: bildirim kur, korumayı aç…' },
 ];
 
-// Komutların istediği yetkilerin Discord'daki Türkçe adları
-const YETKI_ADLARI = {
-  Administrator: 'Yönetici',
-  ManageGuild: 'Sunucuyu Yönet',
-  ManageRoles: 'Rolleri Yönet',
-  ManageChannels: 'Kanalları Yönet',
-  ManageMessages: 'Mesajları Yönet',
-  BanMembers: 'Üyeleri Yasakla',
-  KickMembers: 'Üyeleri At',
-  ModerateMembers: 'Üyelere Zaman Aşımı Uygula',
-};
 // Seçenek türlerinin okunur adları
 const TUR = {
   [T.String]: 'metin',
@@ -63,13 +52,11 @@ const TUR = {
 
 const kisalt = (metin, sinir) => (metin.length > sinir ? `${metin.slice(0, sinir - 1)}…` : metin);
 const kucuk = (metin) => metin.toLocaleLowerCase('tr');
+// Aramada Türkçe harfler sadeleştirilir: "yardım", "YARDIM" ve "yardim" aynı sayılır (komut adları şapkasız)
+const SADE_HARFLER = { ı: 'i', ğ: 'g', ü: 'u', ş: 's', ö: 'o', ç: 'c' };
+const sade = (metin) => kucuk(metin).replace(/[ığüşöç]/g, (h) => SADE_HARFLER[h]);
 
-function yetkiMetni(bitler) {
-  if (!bitler) return 'Herkes';
-  // false: Yönetici yetkisi bütün yetkileri içeriyor sayılmasın, yalnızca istenen yazılsın
-  const adlar = new PermissionsBitField(BigInt(bitler)).toArray(false).map((ad) => YETKI_ADLARI[ad] ?? ad);
-  return `**${adlar.join(', ')}** yetkisi olanlar`;
-}
+const yetkiMetni = (bitler) => (bitler ? `**${yetkiAdlari(bitler).join(', ')}** yetkisi olanlar` : 'Herkes');
 
 // Alt komutlar (gruplardakiler "grup alt" adıyla)
 const altKomutlar = (komut) =>
@@ -85,16 +72,6 @@ function secenekSatiri(o) {
   else if (o.max_value != null) ek.push(`en fazla ${o.max_value}`);
   if (o.choices?.length) ek.push(o.choices.map((c) => c.name).join(' / '));
   return `› \`${o.name}\`${o.required ? ' **(zorunlu)**' : ''}: ${o.description} *(${ek.join(' · ')})*`;
-}
-
-// Komut adı → Discord'daki komut kimliği; tıklanabilir komut bağlantıları için
-async function kimlikler(client) {
-  if (!client.komutKimlikleri) {
-    const yuklu = await client.application.commands.fetch().catch(() => null);
-    if (!yuklu) return new Map(); // Alınamazsa düz yazı kullanılır, bir dahaki sefere yeniden denenir
-    client.komutKimlikleri = new Map(yuklu.map((k) => [k.name, k.id]));
-  }
-  return client.komutKimlikleri;
 }
 
 // Komut yüklüyse tıklanabilir bağlantı, değilse düz yazı
@@ -137,7 +114,8 @@ function gorevleriHazirla(bolumler, izinler) {
 const yoneticiMi = (interaction) => Boolean(interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild));
 
 // Bölümdeki, üyenin panelden çalıştırabildiği işlemler: alt komutu olan komutta her alt komut bir işlem.
-// deger: "komut" ya da "komut alt"; menü ve düğmelerde bu değer taşınır.
+// deger: "komut" ya da "komut alt"; menü ve düğmelerde bu değer taşınır. Alt komutun ayrıca istediği
+// yetki (yardim-islemler.js'teki yetki) üyede yoksa işlem listelenmez.
 function islemler(interaction, bolum) {
   return bolum.komutlar
     .filter((k) => panel.calistirilabilir(interaction, interaction.client.komutlar?.get(k.name)))
@@ -148,7 +126,8 @@ function islemler(interaction, bolum) {
         const deger = alt ? `${k.name} ${alt}` : k.name;
         return { komut: k.name, alt, deger, aciklama, bolum: bolum.id, simge: '▶️', ad: `/${deger}`, ...ISLEMLER[deger] };
       });
-    });
+    })
+    .filter((i) => !i.yetki || Boolean(interaction.memberPermissions?.has(PermissionFlagsBits[i.yetki])));
 }
 
 // Menüden ya da düğmeden gelen işlem değeri gerçekten bu üyenin yapabildiği bir işlem mi?
@@ -165,7 +144,7 @@ function anaSayfa(interaction, bolumler, gorevler) {
     .setDescription(
       [
         interaction.guildId
-          ? '**Komut yazmana gerek yok.** Aşağıdaki menüden bir bölüm seç, sonra yapmak istediğin işi seç (ör. 🚨 Güvenlik → 🔒 Kilitle). Gereken bilgiler form olarak sorulur.'
+          ? '**Komut yazmana gerek yok.** Aşağıdaki menüden bir bölüm seç, sonra yapmak istediğin işi seç (ör. 🚨 Güvenlik → 🔒 Sunucuyu kilitle). Gereken bilgiler form olarak sorulur.'
           : 'Aşağıdaki menüden seç:',
         '',
         '🚀 **Başlangıç** · ilk adımlar',
@@ -178,7 +157,8 @@ function anaSayfa(interaction, bolumler, gorevler) {
         .join('\n'),
     )
     .setFooter({
-      text: `${bolumler.some((b) => b.id !== 'genel') ? 'Yalnızca senin kullanabildiğin komutlar listelenir.' : 'Yönetim komutları yalnızca yetkililere görünür.'}${gecikme >= 0 ? ` · Gecikme: ${gecikme} ms` : ''}`,
+      // Gecikme yalnızca yöneticilere gösterilir; üyeler için anlamı yok
+      text: `${bolumler.some((b) => b.id !== 'genel') ? 'Yalnızca senin kullanabildiğin komutlar ve işlemler listelenir.' : 'Yönetim komutları yalnızca yetkililere görünür.'}${gecikme >= 0 && yoneticiMi(interaction) ? ` · Gecikme: ${gecikme} ms` : ''}`,
     });
 }
 
@@ -227,8 +207,8 @@ function bolumSayfasi(bolum, bag, isler = []) {
     .setDescription(bolum.komutlar.map(satir).join('\n\n'))
     .setFooter({
       text: isler.length
-        ? '⚡ Bir işi hemen yapmak için "Ne yapmak istiyorsun?" menüsünden seç · Komutun ayrıntısı için alttaki menüden.'
-        : 'Ayrıntı için aşağıdaki ikinci menüden komutu seç.',
+        ? '⚡ Bir işi hemen yapmak için "Hemen yap" menüsünden seç · Komutun ayrıntısı için "Komut ayrıntısı" menüsünden.'
+        : 'Ayrıntı için "Komut ayrıntısı" menüsünden komutu seç.',
     });
 }
 
@@ -283,7 +263,7 @@ const menu = (customId, yer, secenekler) =>
 const bolumMenusu = (bolumler, gorevler, secili) =>
   menu(
     'yardim-bolum',
-    'Bir bölüm seç',
+    '🧭 Bölüm seç',
     [...OZEL_SAYFALAR.filter((s) => s.id !== 'gorevler' || gorevler.length), ...bolumler].map((b) => ({
       label: b.ad,
       description: kisalt(b.ozet, 100),
@@ -293,17 +273,17 @@ const bolumMenusu = (bolumler, gorevler, secili) =>
     })),
   );
 const gorevMenusu = (gorevler, secili) =>
-  menu('yardim-gorev', 'Ne yapmak istiyorsun?', gorevler.map((g) => ({ label: kisalt(g.ad, 100), value: g.id, emoji: g.simge, default: g.id === secili })));
+  menu('yardim-gorev', '📖 Rehber seç', gorevler.map((g) => ({ label: kisalt(g.ad, 100), value: g.id, emoji: g.simge, default: g.id === secili })));
 // İşlem menüsünde seçili değer gösterilmez: aynı işlem art arda seçilebilsin. surum her çizimde değişir;
 // Discord, seçim kutusunu yalnızca kimliği değişince sıfırlar.
 const islemMenusu = (isler, surum) =>
-  menu(`yardim-islem:${surum}`, '⚡ Ne yapmak istiyorsun?', isler.map((i) => ({ label: kisalt(i.ad, 100), description: kisalt(i.aciklama, 100), value: i.deger, emoji: i.simge })));
+  menu(`yardim-islem:${surum}`, '⚡ Hemen yap: bir iş seç', isler.map((i) => ({ label: kisalt(i.ad, 100), description: kisalt(i.aciklama, 100), value: i.deger, emoji: i.simge })));
 const komutMenusu = (bolum, secili) =>
-  menu('yardim-komut', '📖 Bir komutun ayrıntısına bak', bolum.komutlar.map((k) => ({ label: `/${k.name}`, description: kisalt(k.description, 100), value: k.name, default: k.name === secili })));
+  menu('yardim-komut', 'ℹ️ Komut ayrıntısı', bolum.komutlar.map((k) => ({ label: `/${k.name}`, description: kisalt(k.description, 100), value: k.name, default: k.name === secili })));
 const altMenusu = (komut, secili) =>
   menu(
     'yardim-alt',
-    '📖 Bir alt komutun ayrıntısına bak',
+    '↳ Alt komut ayrıntısı',
     altKomutlar(komut).map((a) => ({ label: `/${komut.name} ${a.tamAd}`, description: kisalt(a.description, 100), value: a.tamAd, default: a.tamAd === secili })),
   );
 
@@ -314,14 +294,15 @@ const dugme = (customId, etiket, stil, simge) => {
 const islemDugmesi = (i) => dugme(`yardim-calistir:${i.deger}`, i.ad, i.tehlikeli ? ButtonStyle.Danger : ButtonStyle.Primary, i.simge);
 const vazgecDugmesi = () => dugme('yardim-vazgec', 'Vazgeç', ButtonStyle.Secondary);
 
-// Komutun işlem düğmeleri (ör. /kilit sayfasında 🔒 Kilitle · 🔓 Kilidi aç). Bir satıra en fazla 5 düğme sığar;
+// Komutun işlem düğmeleri (ör. /kilit sayfasında 🔒 Sunucuyu kilitle · 🔓 Kilidi kaldır). Bir satıra en fazla 5 düğme sığar;
 // daha fazla alt komutu olan komutta yalnızca seçili alt komutun düğmesi gösterilir.
 function dugmeSatiri(isler, alt) {
   const gosterilen = isler.length <= 5 ? isler : isler.filter((i) => i.alt === alt);
   return gosterilen.length ? new ActionRowBuilder().addComponents(gosterilen.map(islemDugmesi)) : null;
 }
 
-// Formu 5 alandan fazla olan işlem (ör. /oyun ayar): önce hangi seçeneklerin doldurulacağı seçilir.
+// Formu 5 alandan fazla olan işlem: önce hangi seçeneklerin doldurulacağı seçilir. Bugünkü komutların hiçbirinin
+// formu 5 alanı aşmıyor (testler denetler); bu adım ileride sınırı aşan bir komut eklenirse diye duruyor.
 // Zorunlu alanlar her zaman formdadır.
 function alanSecimSatirlari(islem, alanlar) {
   const zorunlu = alanlar.filter((a) => a.zorunlu).length;
@@ -397,12 +378,12 @@ function sayfa(interaction, bolumler, kimlik, durum) {
   return { embeds: [embed], components: satirlar, content };
 }
 
-// "/Ban", "ban" ya da "oyun ayar" yazılabilir; cevaba geri yazıldığı için yalnızca komut adında olabilecek harfler kalır
+// "/Ban", "ban", "yardım" ya da "oyun ayar" yazılabilir; cevaba geri yazıldığı için yalnızca komut adında olabilecek harfler kalır
 const komutAdi = (metin) =>
-  kucuk(metin ?? '')
+  sade(metin ?? '')
     .trim()
     .replace(/^\//, '')
-    .replace(/[^a-z0-9çğıöşü\s-]/g, '')
+    .replace(/[^a-z0-9\s-]/g, '')
     .split(/\s+/)
     .filter(Boolean)
     .slice(0, 2)
@@ -417,6 +398,7 @@ module.exports = {
   altKomutSayfasi,
   sayfa,
   BAGLANTI,
+  sade,
 
   data: new SlashCommandBuilder()
     .setName('yardim')
@@ -425,7 +407,7 @@ module.exports = {
 
   // komut seçeneğine yazarken, üyenin kullanabildiği komutlar ve alt komutlar önerilir; adı yazılanla başlayanlar önce
   async autocomplete(interaction) {
-    const yazilan = kucuk(interaction.options.getFocused()).trim().replace(/^\//, '');
+    const yazilan = sade(interaction.options.getFocused()).trim().replace(/^\//, '');
     const adaylar = bolumleriHazirla(interaction)
       .flatMap((b) => b.komutlar)
       .flatMap((k) => [
@@ -433,7 +415,7 @@ module.exports = {
         ...altKomutlar(k).map((a) => ({ ad: `${k.name} ${a.tamAd}`, aciklama: a.description })),
       ]);
     const eslesen = adaylar
-      .filter((a) => a.ad.includes(yazilan) || kucuk(a.aciklama).includes(yazilan))
+      .filter((a) => a.ad.includes(yazilan) || sade(a.aciklama).includes(yazilan))
       // Önce adı yazılanla başlayanlar, sonra ana komutlar
       .sort((a, b) => Number(!a.ad.startsWith(yazilan)) - Number(!b.ad.startsWith(yazilan)) || Number(a.ad.includes(' ')) - Number(b.ad.includes(' ')))
       .slice(0, 25);
@@ -442,8 +424,12 @@ module.exports = {
 
   async execute(interaction) {
     const bolumler = bolumleriHazirla(interaction);
-    const kimlik = await kimlikler(interaction.client);
-    let durum = { sayfa: 'ana' };
+    const kimlik = await komutKimlikleri(interaction.client);
+    // İşlem menüleri Entegrasyonlar kurallarına göre süzülür; çizmeden önce okunur
+    await panel.izinleriYukle(interaction);
+    // Henüz hiçbir şey ayarlanmamış sunucuda yönetici doğrudan Başlangıç sayfasını görür
+    const yeniSunucu = Boolean(interaction.guildId) && yoneticiMi(interaction) && Object.values(ayarlariGetir(interaction.guildId)).every((d) => d == null);
+    let durum = { sayfa: yeniSunucu ? 'baslangic' : 'ana' };
     let uyari = null;
     let surum = 0;
     const [istenen, istenenAlt] = komutAdi(interaction.options.getString('komut'));
@@ -516,7 +502,8 @@ module.exports = {
     }
 
     async function secildi(secim) {
-      // customId "tür:değer" biçiminde; değer işlemin adıdır (ör. "yardim-calistir:kilit kapat")
+      await panel.izinleriYukle(secim);
+      // customId "tür:değer" biçiminde; değer işlemin adıdır (ör. "yardim-calistir:kilit baslat")
       const [tur, ...kalan] = secim.customId.split(':');
       const ek = kalan.join(':');
       const deger = secim.values?.[0];

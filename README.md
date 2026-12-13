@@ -5,7 +5,8 @@ göremediği dolandırıcılık resimlerini yakalar. Bunun yanında hazır toplu
 koruma, acil durum kilidi, sunucu günlüğü; yayın, haber ve oyun fırsatı bildirimleri tek botta.
 
 **Site:** [voyager.helyosfer.me](https://voyager.helyosfer.me) · botu sunucuna eklemek için sitedeki **Sunucuna ekle**
-düğmesini kullan. Düğme botu bütün özellikleri için gereken izinlerle ekler; ayrıca izin seçmen gerekmez.
+düğmesini kullan. Düğme botu bütün özellikleri için gereken izinlerle ekler; ayrıca izin seçmen gerekmez. Botun
+neyi saklayıp neyi Google'a gönderdiği: [gizlilik ve kullanım şartları](https://voyager.helyosfer.me/gizlilik).
 
 Node.js ve [discord.js](https://discord.js.org) ile yazıldı. Kodu alıp kendi botunu da çalıştırabilirsin; adımlar
 [Kendi botunu çalıştırmak](#kendi-botunu-çalıştırmak) bölümünde.
@@ -20,7 +21,7 @@ Node.js ve [discord.js](https://discord.js.org) ile yazıldı. Kodu alıp kendi 
   - [Rol menüsü](#rol-menüsü-rolmenu)
   - [Çekilişler](#çekilişler-cekilis)
   - [Seviye sistemi](#seviye-sistemi-seviye)
-  - [Acil durum kilidi](#acil-durum-kilidi-kitle-kilidiac)
+  - [Acil durum kilidi](#acil-durum-kilidi-kilit)
   - [Uyarılar](#uyarılar-uyari)
   - [Otomatik koruma](#otomatik-koruma)
   - [Sunucu günlüğü](#sunucu-günlüğü)
@@ -59,11 +60,11 @@ Node.js ve [discord.js](https://discord.js.org) ile yazıldı. Kodu alıp kendi 
 - **Haberler:** takip ettiğin sitelerin yeni haberlerini duyurur (RSS).
 - **Instagram:** seçtiğin hesapların yeni gönderilerini duyurur (ayrıca kurulum ister).
 - **Oyun fırsatları:** Steam, Epic ve GOG'daki bedava oyunları ve indirimleri Türkiye fiyatlarıyla duyurur.
-- **Karşılama:** yeni üyeye hoş geldin mesajı ve otomatik rol.
+- **Karşılama:** yeni üyeye hoş geldin mesajı (metni değiştirilebilir) ve otomatik rol.
 - **Rol menüsü:** üyeler düğmeye basarak seçtiğin rolleri alıp bırakır.
 - **Seviye sistemi:** mesaj yazdıkça XP, seviye atlayınca duyuru ve ödül rolleri, sıralama.
 - **Çekiliş:** düğmeyle katılınan, süre dolunca kazananı kendiliğinden seçip duyuran çekilişler.
-- **Hatırlatıcı:** belirttiğin süre sonra seni etiketler.
+- **Hatırlatıcı:** belirttiğin süre sonra seni etiketler; bekleyen hatırlatıcılarını listeler ve iptal eder.
 
 Her sunucunun ayarları ayrıdır ve bir özellik açılmadıkça kapalı kalır.
 
@@ -74,8 +75,8 @@ diliyle gösterilir.
 
 | Komut | Ne yapar | Gereken yetki |
 |---|---|---|
-| `/yardim` | Komut paneli: bölümü seç, yapmak istediğin işi seç (ör. 🚨 Güvenlik → 🔒 Kilitle); komut yazmadan çalışır. Gereken bilgiler form olarak sorulur (kişi, rol ve kanal listeden seçilir), geri alınması zor ve seçeneksiz işler bir kez onay ister. Ayrıca başlangıç adımları, "Nasıl yapılır?" rehberleri (yayın bildirimi kur, korumayı aç, haberleri konuya göre etiketle…), bölüm bölüm komutlar; her komutun ve alt komutun ayrıntılı sayfası (seçenekler, örnekler, bilmen gerekenler). `/yardim komut:ban` ya da `/yardim komut:oyun ayar` ile doğrudan açılır. Ana sayfanın altında botun gecikmesi yazar | Herkes |
-| `/hatirlat` | Belirtilen süre sonra hatırlatma yapar (kişi başı en fazla 5) | Herkes |
+| `/yardim` | Komut paneli: bölümü seç, yapmak istediğin işi seç (ör. 🚨 Güvenlik → 🔒 Sunucuyu kilitle); komut yazmadan çalışır. Gereken bilgiler form olarak sorulur (kişi, rol ve kanal listeden seçilir), geri alınması zor ve seçeneksiz işler bir kez onay ister. Ayrıca başlangıç adımları, "Nasıl yapılır?" rehberleri (yayın bildirimi kur, korumayı aç, haberleri konuya göre etiketle…), bölüm bölüm komutlar; her komutun ve alt komutun ayrıntılı sayfası (seçenekler, örnekler, bilmen gerekenler). `/yardim komut:ban` ya da `/yardim komut:oyun ayar` ile doğrudan açılır. Ana sayfanın altında botun gecikmesi yazar | Herkes |
+| `/hatirlat` | `kur`: belirtilen süre sonra hatırlatır (`sure`: `90`, `45dk`, `2sa`, `1g 3sa`; en fazla 7 gün; kişi başı en fazla 5). `liste`: bekleyenleri gösterir. `iptal numara:`: birini iptal eder. Kanala yazılamazsa hatırlatma özel mesajla gelir | Herkes |
 | `/seviye` | Seviyeni ve sunucu sıralamasını gösterir; yöneticiler sistemi açar, seviye ödülü rolleri belirler | Herkes (ayarlar için Sunucuyu Yönet) |
 | `/ozetle` | Kanaldaki son 10-100 mesajı yapay zekâyla özetler (sunucuda `/ayarla ozet` ile açılırsa; `/sor` hakkını kullanır) | Herkes (kanal geçmişini okuyabilen) |
 | `/sor` | Yapay zekâya soru sorar (yalnızca kurulduysa; günlük hak kullanıma göre ayarlanır) | Herkes |
@@ -85,25 +86,63 @@ diliyle gösterilir.
 | `/sustur` | Üyeyi belirli dakika susturur (0 = kaldır) | Üyelere Zaman Aşımı Uygula |
 | `/temizle` | Kanaldaki son 1-100 mesajı siler | Mesajları Yönet |
 | `/uyari` | Üyeye kalıcı uyarı verir; uyarı sayısına göre otomatik susturma, atma ya da yasaklama | Üyelere Zaman Aşımı Uygula (kural değiştirmek için Sunucuyu Yönet) |
-| `/ayarla` | Günlük kanalı ve kategorileri, hoş geldin kanalı ve oto rol, kanal özetleri (`sifirla` ile kaldırılır) | Sunucuyu Yönet |
+| `/ayarla` | Günlük kanalı ve kategorileri, hoş geldin kanalı, mesajı ve oto rol, kanal özetleri (bir ayar, alt komutunun `kaldir` seçeneğiyle kaldırılır). `goster`: bütün özelliklerin durumu ve botun eksik izinleri | Sunucuyu Yönet |
 | `/koruma` | Otomatik spam koruması, ağır küfür filtresi, zararlı bağlantı ve dolandırıcılık görseli denetimi | Sunucuyu Yönet |
 | `/cekilis` | Düğmeyle katılınan çekiliş başlatır, erken bitirir, yeniden çeker ya da iptal eder | Sunucuyu Yönet |
 | `/rolmenu` | Üyelerin düğmeyle rol alıp bırakabildiği bir menü mesajı kurar (en fazla 10 rol) | Rolleri Yönet |
 | `/sunucukur` | Hazır şablonla sunucu kurar (topluluk, oyun, yayıncı, basit, eğitim, yazılım, ürün desteği): roller, kanallar, izinler ve bot ayarları | Yönetici |
 | `/sunucusil` | `/sunucukur`'un oluşturduğu kanal, kategori ve rolleri siler; önce listeyi gösterip onay ister | Yönetici |
-| `/kilit` | Acil durumda bütün kanalları kilitler (`kapat`) ve geri açar (`ac`) | Yönetici |
+| `/kilit` | Acil durumda bütün kanalları kilitler (`baslat`) ve kilidi kaldırır (`bitir`) | Yönetici |
 | `/yayin` | Canlı yayın bildirimlerini ayarlar (Twitch, Kick, YouTube) | Sunucuyu Yönet |
 | `/haber` | Haber sitelerinin yeni haberlerini duyurur (RSS) | Sunucuyu Yönet |
 | `/instagram` | Instagram hesaplarının yeni gönderilerini duyurur | Sunucuyu Yönet |
 | `/oyun` | Bedava oyun ve indirim bildirimlerini ayarlar (Steam, Epic, GOG) | Sunucuyu Yönet |
 
 Yetki gerektiren komutlar yalnızca o yetkisi olanlara görünür. `/ban`, `/kick`, `/sustur` ve `/uyari ver` ayrıca rol sırasına
-bakar: kendinle aynı ya da daha yüksek roldeki bir üyeye işlem yapamazsın. `/sunucukur` ve `/kilit`
+bakar: kendinle aynı ya da daha yüksek roldeki bir üyeye işlem yapamazsın. `/sunucukur`, `/sunucusil` ve `/kilit`
 Sunucu Ayarları → Entegrasyonlar'dan başka bir role açılsa bile yalnızca Yönetici yetkisi olanlarca kullanılabilir.
 
-**Ayar alt komutları:** `/oyun ayar`, `/yayin ayar`, `/haber ayar`, `/instagram ayar`, `/seviye ayar`, `/ayarla gunluk` ve
-`/ayarla hosgeldin` seçeneksiz yazılırsa mevcut ayarları gösterir; seçenek verilirse yalnızca verilenler değişir, gerisi
-olduğu gibi (ya da varsayılan) kalır. Bir ayarı kaldırmak için `kaldir` seçeneği kullanılır.
+**Entegrasyonlar kısıtlamaları:** Sunucu Ayarları → Entegrasyonlar → Voyager'dan bir komutu bir role, kişiye ya da
+kanala kapatırsan `/yardim` paneli ve `/sor` cevabını **Yanıtla** ile sürdürmek de buna uyar. Yönetici yetkisi
+olanlar etkilenmez. Bot kuralları okuyamazsa panel, Yönetici olmayanlar için kapalı kalır.
+
+**Türkçe adlar:** Discord'u Türkçe kullananlar bazı komutları Türkçe adıyla da bulur: `/yardım`, `/uyarı`,
+`/çekiliş`, `/hatırlat`, `/özetle`, `/rolmenü`, `/yayın`. Kendi botunu çalıştırıyorsan bu adlar `npm run komutlar`
+ile yüklenir.
+
+**Onay:** Geri alınamayan bazı işlemler önce "Emin misin?" diye sorar: `/uyari sil hepsi:True`, `/seviye sifirla`,
+`/cekilis iptal`, `/sunucular ayril`. **Evet** ya da **Vazgeç** düğmesine yalnızca komutu kullanan basabilir; 30
+saniye içinde basılmazsa hiçbir şey değişmez.
+
+**Kanal seçerken:** Bir özelliğin kanalını seçtiğinde (`/rolmenu`, `/cekilis`, `/seviye ayar kanal:`; `/oyun`, `/yayin`,
+`/haber`, `/instagram` bildirim kanalı; özel hoş geldin mesajı) o kanalı görüp oraya yazabiliyor olmalısın. Kendi
+yazamadığın bir kanala bot üzerinden mesaj attıramazsın.
+
+**Moderasyon cevapları:**
+
+- Botun gereken izni yoksa komut bunu herkese açık bir şey yazmadan, yalnızca sana söyler.
+- `/unban` botun izni eksikse bunu söyler; kullanıcıyı yanlışlıkla "yasaklı değil" diye göstermez.
+- `/temizle` 14 günden eski mesajları silemez (Discord kuralı) ve kaçını atladığını yazar.
+- `/ban` ve `/sustur` cevabı işlemin nasıl geri alınacağını da yazar.
+- Sebebe yazılan etiketler kimseye bildirim göndermez.
+
+**Ayar alt komutları:** `/oyun ayar`, `/oyun bedava`, `/oyun indirim`, `/yayin ayar`, `/haber ayar`, `/instagram ayar`,
+`/seviye ayar`, `/ayarla gunluk` ve `/ayarla hosgeldin` seçeneksiz yazılırsa mevcut ayarları gösterir; seçenek verilirse
+yalnızca verilenler değişir, gerisi olduğu gibi (ya da varsayılan) kalır. Hiçbiri 5'ten fazla seçenek almaz; `/yardim`
+panelinde her biri tek bir formla açılır.
+
+**Kaldırma:** Bütün komutlarda aynı kural geçerli. Bir ayarı kaldırmak için o ayarın alt komutundaki `kaldir`
+seçeneği kullanılır (ör. `/ayarla gunluk kaldir:Log kanalı`, `/seviye odul seviye:10 kaldir:Bu seviyenin ödülünü kaldır`,
+`/uyari kural esik:3 kaldir:Bu eşikteki kuralı kaldır`). Listeden bir şey çıkarmak için `cikar` kullanılır
+(`/haber cikar`, `/yayin cikar`, `/koruma kelime islem:Çıkar`). Bir seçeneği boş bırakmak hiçbir ayarı kaldırmaz.
+
+**Hoş geldin mesajı:** `/ayarla hosgeldin mesaj:` metni değiştirir; `{uye}`, `{sunucu}` ve `{sayi}` yazdığın yere yeni
+üye, sunucunun adı ve üye sayısı gelir. Mesaj yalnızca yeni üyeyi etiketler; metindeki `@everyone` ve rol etiketleri
+bildirim göndermez. `test:True` kanala deneme mesajı gönderir. Varsayılan metne dönmek için
+`/ayarla hosgeldin kaldir:Özel mesaj`.
+
+**Genel bakış:** `/ayarla goster` hangi özelliğin açık olduğunu, kapalı olanın nasıl açılacağını, botun eksik
+izinlerini ve bot genelindeki durumu (mesaj içeriği okunuyor mu, yapay zekâ kurulu mu) tek kartta gösterir.
 
 ## Özellikler
 
@@ -156,14 +195,22 @@ komut yeniden çalıştırılırsa yalnızca eksikler tamamlanır.
   bağlanır. Bildirimlerde etiketlenecek roller (🎁 Oyun Fırsatları, 📰 Oyun Haberleri, 🔴 Yayın Bildirimi...) oluşturulur
   ve ilgili bildirime bağlanır; şablona göre koruma ve seviye sistemi açılır. **Daha önce elle seçilmiş bir ayara
   dokunulmaz.** Mesaj metnini okumayı gerektiren korumalar (küfür, bağlantı) botta Message Content Intent kapalıysa açılmaz.
-- **Bildirim rolleri:** üyeler `rol-seçimi` kanalındaki menüden ilgi alanlarıyla birlikte bildirim rollerini de seçer;
+- **Bildirim rolleri:** üyeler `rol-seçimi` kanalında ilgi alanlarıyla birlikte bildirim rollerini de seçer;
   yalnızca ilgilendikleri konularda etiketlenirler. Haber kaynaklarına sonradan `/haber ekle adres: rol:` ile konu rolü verilebilir.
 
 - **İzinler kategori düzeyinde tanımlanır** ve kanallar kategorisiyle eşitlenmiş (senkron) oluşur. Yalnızca farklı
   davranması gereken kanallar (kurallar, duyurular, bot akışları...) kendi iznini taşır.
 - **Üyelik onayı:** Yeni gelenler `Yeni Gelen` rolüyle başlar ve yalnızca başlangıç ile destek kanallarını görür.
   `üyelik-onay` kanalındaki düğmeye basınca `Üye` olur, topluluk kanalları açılır.
-- **İlgi ve bildirim rolleri:** `rol-seçimi` kanalındaki menüden seçilir. Onaysız şablonlarda herkes seçebilir.
+- **İlgi ve bildirim rolleri:** `rol-seçimi` kanalındaki **Rollerimi seç** düğmesi, yalnızca üyenin gördüğü bir menü
+  açar; üyenin sahip olduğu roller seçili gelir. İşaretlenenler eklenir, işareti kaldırılanlar bırakılır. Eski
+  kurulumlarda kanalda duran ortak menü yalnızca rol ekler, hiçbir rolü kaldırmaz. Onaysız şablonlarda herkes seçebilir.
+- **Bot yönetim rolü dağıtmaz:** üyelik onayı ve ilgi rolleri her seferinde yeniden denetlenir. Yönetim yetkisi
+  taşıyan ya da botun rolünün üstündeki bir rol bu yoldan kimseye verilmez.
+- **Önizlemedeki "⚠️ Dikkat" bölümü:** kurulumun benimseyeceği, aynı adı taşıyan ve yönetim yetkisi olan mevcut
+  roller; botun rolünün üstünde kalan roller; yeni yetkili rollerinin (ör. ⚙️ Yönetici, 🛡️ Moderatör) üstünde kalacak,
+  **Rolleri Yönet** yetkisi taşıyan mevcut roller. Sonuç kartı yetkili rollerini yukarı taşımayı ayrıca hatırlatır.
+- **Günlük:** kurulum ve `/sunucusil` kimin çalıştırdığıyla birlikte günlük kanalının Moderasyon kategorisine yazılır.
 - **Destek talepleri:** `destek-merkezi` kanalındaki düğme, yalnızca talep sahibinin ve destek ekibinin gördüğü bir oda açar.
   Kapatılan oda hemen silinmez; sahibi okuyabilir ama yazamaz. Kapalı odalar 30 gün sonra silinir; bir üyenin en fazla
   3 kapalı odası saklanır. Bir üye 10 dakikada bir talep açabilir; sunucuya yeni katılan ilk 10 dakika açamaz.
@@ -173,6 +220,8 @@ komut yeniden çalıştırılırsa yalnızca eksikler tamamlanır.
   taşısalar bile. Bot oluşturduklarını kendi kaydından, bu kayıttan önceki kurulumlarda denetim kaydındaki
   `Voyager /sunucukur` gerekçesinden tanır (Denetim Kaydını Görüntüle izni gerekir, Discord kaydı 45 gün saklar).
   Silinen kanal ve rollere bağlı bot ayarları temizlenir; açılan özellikler (koruma, seviye) kapanmaz.
+  Yalnızca önizlemede gösterilenler silinir; sen onaylarken silinebilir hale gelen başka öğeler sonraki çalıştırmaya
+  kalır. Sunucu sahibi değilsen kendi en yüksek rolünle aynı sırada ya da daha yukarıdaki rolleri sildiremezsin.
 
 Topluluk şablonunda roller ve erişim (diğer şablonlarda bunların bir kısmı vardır):
 
@@ -187,8 +236,9 @@ Topluluk şablonunda roller ve erişim (diğer şablonlarda bunların bir kısm�
 | Yönetici | Her yer (ayrıca yasaklama); **Administrator izni verilmez** |
 
 Botta **Kanalları Yönet** ve **Rolleri Yönet** izinleri olmalı; bot yalnızca kendisinde olan izinleri kanal kurallarına
-yazabildiği için **Bağlan**, **Konuş**, **Video** ve **Dosya Ekle** izinleri de önerilir. Kurulumdan sonra Voyager rolü
-yeni rollerin üstüne taşınmalıdır.
+yazabildiği için **Bağlan**, **Konuş**, **Video** ve **Dosya Ekle** izinleri de önerilir. Yeni yetkili rolleri rol
+listesinin en altında oluşur: kurulumdan sonra onları (⚙️ Yönetici, 🛡️ Moderatör) **Rolleri Yönet** yetkisi taşıyan
+mevcut rollerin üstüne taşı. Yoksa o roller yetkili rollerini kendilerine ya da başkasına verebilir.
 
 ### Rol menüsü (`/rolmenu`)
 
@@ -209,15 +259,20 @@ tutmaz, hangi rollerin menüde olduğunu mesajın düğmelerinden okur.
 | `/cekilis baslat` | Ödül, süre (en fazla 14 gün), kazanan sayısı (en fazla 20) ve isteğe bağlı rol şartıyla çekiliş başlatır |
 | `/cekilis bitir` | Çekilişi süresi dolmadan bitirir ve kazananları seçer |
 | `/cekilis yeniden` | Biten çekilişte daha önce kazanmamış katılımcılar arasından yeniden seçer |
-| `/cekilis iptal` | Çekilişi kimseyi seçmeden iptal eder |
+| `/cekilis iptal` | Çekilişi kimseyi seçmeden iptal eder (önce onay ister) |
 
-- Üyeler mesajdaki **Katıl** düğmesiyle katılır, yeniden basınca çekilir. Süre dolunca kazananlar rastgele seçilir,
-  mesaj güncellenir ve kanalda yalnızca kazananlar etiketlenerek duyurulur.
-- Kazananlar yalnızca hâlâ sunucuda olan katılımcılar arasından seçilir.
+- Üyeler mesajdaki **Katıl** düğmesiyle katılır, yeniden basınca çekilir. Kartta katılımcı sayısı görünür. Süre
+  dolunca kazananlar rastgele seçilir, mesaj güncellenir ve kanalda yalnızca kazananlar etiketlenerek duyurulur.
+- Kazananlar yalnızca hâlâ sunucuda olan katılımcılar arasından seçilir. Çekilişin rol şartı varsa, seçim anında o
+  rolü hâlâ taşıyanlar arasından seçilir.
 - Çekilişler kaydedilir; bot yeniden başlarsa süren çekilişler kaldığı yerden devam eder. Biten çekilişler yeniden
-  çekiliş için 7 gün saklanır.
-- Bir sunucuda aynı anda en fazla 10 çekiliş sürebilir; bir çekilişe en fazla 5.000 kişi katılabilir.
-- `bitir`, `yeniden` ve `iptal` çekiliş mesajının bağlantısını (Mesaj → Bağlantıyı Kopyala) ya da kimliğini ister.
+  çekiliş için 7 gün saklanır. Kayıtlar sunucu başına ayrı dosyadadır (`data/cekilisler/<sunucu kimliği>.json`);
+  eski `cekilisler.json` kendiliğinden bu dosyalara taşınır.
+- Bir sunucuda aynı anda en fazla 10 çekiliş sürebilir ve iki çekiliş başlatma arasında 15 saniye beklenir. Sunucu
+  başına en fazla 30 kayıt (süren ve biten) saklanır; dolunca en eski biten çekiliş silinir. Bir çekilişe en fazla
+  5.000 kişi katılabilir.
+- `bitir`, `yeniden` ve `iptal` için `mesaj` yazarken sunucunun çekilişleri önerilir; çekiliş mesajının bağlantısı
+  (Mesaj → Bağlantıyı Kopyala) ya da kimliği de yazılabilir.
 
 ### Seviye sistemi (`/seviye`)
 
@@ -228,8 +283,8 @@ tutmaz, hangi rollerin menüde olduğunu mesajın düğmelerinden okur.
 | `/seviye goster` | Seviyeni (ya da başka bir üyenin seviyesini), sırasını ve sonraki seviyeye kalan XP'yi gösterir |
 | `/seviye siralama` | En yüksek seviyedeki 10 üyeyi gösterir |
 | `/seviye ayar` | Ayarları gösterir; sistemi açar, kapatır, seviye duyurularının yapılacağı kanalı seçer |
-| `/seviye odul` | Bir seviyeye ulaşanlara verilecek rolü belirler (en fazla 10 ödül); rol boş bırakılırsa o seviyenin ödülünü kaldırır |
-| `/seviye sifirla` | Bir üyenin XP'sini sıfırlar |
+| `/seviye odul` | Bir seviyeye ulaşanlara verilecek rolü belirler (en fazla 10 ödül); `kaldir:Bu seviyenin ödülünü kaldır` o seviyenin ödülünü kaldırır |
+| `/seviye sifirla` | Bir üyenin XP'sini sıfırlar (önce onay ister) |
 
 - Üye her mesajda 15-25 XP kazanır, ama dakikada en fazla bir kez; art arda yazmak XP kazandırmaz. Botlar ve
   webhook'lar XP kazanmaz. Seviye atlamak giderek zorlaşır (0→1: 100 XP, 9→10: 1.005 XP).
@@ -240,14 +295,16 @@ tutmaz, hangi rollerin menüde olduğunu mesajın düğmelerinden okur.
 - Ödül rollerine oto rolle aynı kurallar uygulanır: yönetim yetkisi taşıyan, botun rolünden yüksek ya da ödülü
   ekleyenin kendisinin veremeyeceği roller ödül yapılamaz. Rol sonradan yönetim yetkisi alırsa verilmez.
   Ödül eklenmeden önce o seviyeyi geçmiş üyeler rolü bir sonraki seviye atlayışlarında alır.
-- `ayar`, `odul` ve `sifirla` Sunucuyu Yönet yetkisi ister. Sistem kapatılınca XP silinmez.
+- `ayar`, `odul` ve `sifirla` Sunucuyu Yönet yetkisi ister; `/yardim` paneli bunları bu yetkisi olmayanlara göstermez.
+  Sistem kapatılınca XP silinmez.
 - XP her mesajda diske yazılmaz; dakikada bir ve bot kapanırken kaydedilir. Bot çökerse en fazla son dakikanın
   XP'si kaybolur.
 
 ### Acil durum kilidi (`/kilit`)
 
-`/kilit kapat` saldırı anında bütün kanalları kilitler: sunucu sahibi dışındaki üyeler yazamaz, tepki ekleyemez, konu açamaz ve
-ses kanallarına giremez. Her kanalın izinleri saklanır; `/kilit ac` hepsini kilitten önceki haline birebir döndürür.
+`/kilit baslat` saldırı anında bütün kanalları kilitler: Yönetici yetkisi olmayan üyeler yazamaz, tepki ekleyemez,
+konu açamaz ve ses kanallarına giremez. Her kanalın izinleri saklanır; `/kilit bitir` hepsini kilitten önceki haline
+birebir döndürür. `/yardim` panelinde bunlar **🔒 Sunucuyu kilitle** ve **🔓 Kilidi kaldır** olarak görünür.
 
 - Kilitliyken sunucuya eklenen botlar kendiliğinden atılır.
 - Yetki varsa (Üyeleri Taşı) ses kanallarındakiler çıkarılır.
@@ -265,16 +322,18 @@ Moderatörlerin verdiği uyarılar kalıcı olarak saklanır; bot yeniden başla
 |---|---|
 | `/uyari ver` | Üyeye sebebiyle birlikte uyarı verir; üyeye özel mesajla da bildirilir |
 | `/uyari liste` | Üyenin uyarılarını numaralarıyla gösterir (yalnızca komutu kullanan görür) |
-| `/uyari sil` | Tek bir uyarıyı (`numara`) ya da bütün uyarıları (`hepsi:True`) siler |
-| `/uyari kural` | Seçeneksiz kuralları gösterir. `esik` ve `islem` ile uyarı sayısı bir eşiğe gelince uygulanacak işlemi belirler: susturma, atma ya da yasaklama; `islem:Kuralı kaldır` kuralı siler (değiştirmek Sunucuyu Yönet ister) |
+| `/uyari sil` | Tek bir uyarıyı (`numara`) ya da bütün uyarıları (`hepsi:True`, önce onay ister) siler |
+| `/uyari kural` | Seçeneksiz kuralları gösterir. `esik` ve `islem` ile uyarı sayısı bir eşiğe gelince uygulanacak işlemi belirler: susturma, atma ya da yasaklama; `esik` ile `kaldir:Bu eşikteki kuralı kaldır` kuralı siler (değiştirmek Sunucuyu Yönet ister) |
 
 - Kural, üyenin uyarı sayısı **tam** eşiğe geldiğinde bir kez uygulanır (ör. 3. uyarıda 1 gün susturma, 5. uyarıda
   atma). En fazla 5 kural olabilir; eşik en fazla 20'dir. Bir üyenin en fazla 50 uyarısı saklanır.
 - Kural bot üzerinden yetki aşmaya yaramaz: uyarıyı veren yetkili kuralın işlemini kendisi yapamıyorsa (ör. yalnızca
   susturma yetkisi varken atma kuralı) işlem uygulanmaz, bu durum cevapta ve günlükte söylenir. Kural ekleyen de
   işlemi kendisi yapabiliyor olmalıdır.
-- Uyarılar, susturma gibi rol sırasına bakar: kendinle aynı ya da daha yüksek roldeki üyeye uyarı veremezsin.
+- Uyarılar, susturma gibi rol sırasına bakar: kendinle aynı ya da daha yüksek roldeki üyeye uyarı veremezsin ve
+  onun uyarılarını silemezsin. Kendi uyarılarını ve sunucu sahibininkileri de silemezsin.
 - Verilen, silinen ve temizlenen uyarılar günlüğün Moderasyon kategorisine yazılır.
+- `/uyari kural` ile kural değiştirmek Sunucuyu Yönet ister; `/yardim` paneli bu işlemi bu yetkisi olmayanlara göstermez.
 
 ### Otomatik koruma
 
@@ -282,11 +341,18 @@ Moderatörlerin verdiği uyarılar kalıcı olarak saklanır; bot yeniden başla
 yetkisi olanlar ve botlar muaftır. `/koruma filtre` yalnızca tür seçilerek yazılırsa bütün ayarları gösterir; `durum`
 verilmeden yalnızca susturma süresi gibi ayarlar değiştirilebilir.
 
+- İletilen (forward) mesajların metni ve ekleri de her filtreden geçer.
+- Küfür, bağlantı ya da görsel filtresi bir mesajı silince üyeye özel mesajla sebebi ve varsa susturma süresi
+  bildirilir (özel mesajları kapalıysa bildirilmez).
+- Susturma içeren bir kural koymak (sıfırdan büyük `susturma-dakika`, susturmalı bir filtreyi açmak ya da susturmalı
+  filtreye kelime veya engelli alan eklemek) **Üyelere Zaman Aşımı Uygula** yetkisi ister. Bu yetkin yoksa filtreyi
+  `susturma-dakika:0` ile, yalnızca silme olarak kullanabilirsin.
+
 | Filtre (`tur`) | Ne yapar |
 |---|---|
 | Spam | 30 saniyede 3 farklı kanala yazan, aynı içeriği 4 kez tekrarlayan ya da yetkisiz `@everyone` ile bağlantı/dosya gönderen üyenin mesajlarını siler ve üyeyi susturur (varsayılan 60 dakika) |
 | Küfür | Ağır küfür içeren mesajları siler; istenirse yazanı susturur |
-| Dolandırıcılık görseli | Dolandırıcılık resimlerini (ünlü adına para dağıtma, kripto kumarhane bonusu, bedava Nitro vb.) yapay zekâyla yakalar; mesajı siler, atanı susturur (varsayılan 1 gün), günlüğe kanıtıyla yazar. `kapsam` ile yalnızca riskli ya da bütün resimler |
+| Dolandırıcılık görseli | Dolandırıcılık resimlerini (ünlü adına para dağıtma, kripto kumarhane bonusu, bedava Nitro vb.) yapay zekâyla yakalar; mesajı siler, atanı susturur (varsayılan 1 gün), günlüğe kanıtıyla yazar. `kapsam` ile yalnızca riskli ya da bütün görseller. Botta yapay zekâ kurulu değilse bu seçenek görünmez |
 | Zararlı ve sahte bağlantı | Discord, Steam, Epic Games, Roblox ve Twitch'i taklit eden alanları, yanıltıcı bağlantıları ve bedava Nitro alanlarını siler; atanı susturur (varsayılan 60 dakika). `kisaltici:True` ile kısaltılmış bağlantıları (bit.ly vb.) da siler |
 
 | Komut | Ne yapar |
@@ -305,7 +371,9 @@ bilerek dardır ("amk", "aq" gibi kısaltmalar hazır listede yoktur). Küfür f
   bir harfi oynatılmış (`dicsord`), markanın yanına hediye kelimesi eklenmiş (`discord-nitro`, `discordgift`), başka
   uzantıda açılmış (`discord.ru`) ya da gerçek adresi alt alan adına gizlemiş (`steamcommunity.com.kotu.ru`) alanlar.
 - Yanıltıcı bağlantılar: görünen adresiyle gittiği adres farklı olanlar (`[discord.com](https://kotu.site)`) ve
-  adresin başına başka site adı gizleyenler (`https://discord.com@kotu.site`).
+  adresin başına başka site adı gizleyenler (`https://discord.com@kotu.site`). Görünen yazıdaki kalın, kod, spoiler
+  gibi biçimlendirme ve görünmez karakterler yok sayılır; adresteki tırnak, ters tırnak ya da `]` denetimi atlatmaz.
+- Her adres ayrı denetlenir: bozuk yazılmış tek bir adres, mesajdaki öteki adreslerin denetimini durdurmaz.
 - `free-nitro` gibi bedava Nitro/hediye alanları.
 - Kurallar yanlış alarm vermemek için bilerek dardır: markanın adını taşıyan ama hediye kelimesi içermeyen siteler
   (`discordbotlist.com`, `discord.js.org`) yakalanmaz. Yine de yanlış alarm olursa alan `/koruma alan islem:İzin ver`
@@ -314,18 +382,27 @@ bilerek dardır ("amk", "aq" gibi kısaltmalar hazır listede yoktur). Küfür f
 
 **Görsel denetimi** metin filtrelerinin göremediği, resmin içindeki dolandırıcılığı yakalar:
 
-- Resimler indirilir (yalnızca Discord'un kendi sunucularından, en fazla 8 MB ve mesaj başına 4 resim) ve parmak izi
-  çıkarılır. Daha önce yakalanmış bir resim yeniden atılırsa yapay zekâya sorulmadan anında silinir; bu saldırılarda
-  aynı resim art arda birçok kanala atıldığı için ilk mesajdan sonrakiler beklemeden temizlenir.
+- Resimler yalnızca Discord'un kendi sunucularından indirilir ve parmak izi çıkarılır: mesaj başına (iletilenler
+  dahil) en fazla 12 resim, her biri en fazla 25 MB. Daha önce bu sunucuda yakalanmış bir resim yeniden atılırsa
+  yapay zekâya sorulmadan anında silinir; bu saldırılarda aynı resim art arda birçok kanala atıldığı için ilk
+  mesajdan sonrakiler beklemeden temizlenir.
+- Yapay zekâya yalnızca 8 MB'a kadar PNG, JPEG ve WebP resimler, dörderli gruplar halinde sorulur; ilk dört
+  resmin arkasına saklanan beşinci de denetlenir. GIF'ler ve 8 MB'tan büyük resimler modele gönderilmez, yalnızca
+  daha önce yakalanmış resimlerle karşılaştırılır.
+- Kararlar sunucu başınadır: bir sunucuda yakalanan ya da temiz bulunan resim öteki sunucuların kararını etkilemez.
+  (Eski sürümün bütün sunucularda ortak kayıtları güncellemeden sonra atılır.)
 - Varsayılan kapsam **riskli** mesajlardır: yeni üyeler (son 7 gün), bağlantı ya da toplu etiket içeren mesajlar,
-  tek mesajda birden fazla resim ve aynı resmin birden fazla kanala atılması. `kapsam: Bütün resimler` ile hepsi denetlenir.
+  tek mesajda birden fazla resim ve aynı resmin birden fazla kanala atılması. `kapsam: Bütün görseller` ile hepsi denetlenir.
 - Model en az %70 emin olduğunda işlem yapılır: mesaj ve aynı kişinin aynı resimli son mesajları silinir, kişi
-  susturulur, kanala kısa bir uyarı yazılır, günlüğe sebep ve bulanık kanıt resmi düşer. Banlamaz; bu hesaplar
-  çoğu zaman sahibinin elinden çalınmıştır.
+  susturulur ve özel mesajla bilgilendirilir. Kanala kimsenin adını anmayan kısa bir uyarı yazılır (30 saniye sonra
+  silinir), günlüğe sebep ve bulanık kanıt resmi düşer. Banlamaz; bu hesaplar çoğu zaman sahibinin elinden çalınmıştır.
 - Denetlenen resimler Google'a gönderilir. Model yanılabilir; yanlış alarmda susturma elle kaldırılır.
 - Model `.env` içindeki `GEMINI_GORSEL_MODEL` ile seçilir (önerilen: Gemma; yavaştır ama günlük sınırı yüksektir).
   Karar Gemma ile 30-70 saniye sürebilir. Botun tamamı için günlük denetim sayısı `GEMINI_GORSEL_GUNLUK` ile
-  sınırlanır (Gemma'da varsayılan 1.000, diğer modellerde 60); bir sunucu günde en fazla 200 denetim kullanır.
+  sınırlanır (Gemma'da varsayılan 1.000, diğer modellerde 60).
+- Ortak hak sunucular arasında adil paylaşılır: bir sunucu günde bu hakkın en fazla dörtte birini (en fazla 200
+  denetim) kullanır, bekleyen denetimler sunucular arasında sırayla çalışır. Pay dolunca günlüğe günde bir kez not
+  düşer; o gün yalnızca daha önce yakalanmış resimler silinir.
 
 ### Sunucu günlüğü
 
@@ -353,7 +430,8 @@ Seçilen yayıncılar yayına geçince bot seçilen kanala haber verir. Yalnızc
 |---|---|
 | `/yayin ekle` | Platform ve kanal adı (ya da adresi) ile yayıncı ekler; isteğe bağlı olarak o yayıncıya özel etiket rolü |
 | `/yayin cikar` | Yayıncıyı çıkarır (yazarken takip edilenler önerilir) |
-| `/yayin ayar` | Seçeneksiz: takip edilenler ve ayarlar. `kanal`, `rol` (genel ya da `yayinci` ile o yayıncının), `kaldir`, `test:True` (örnek bildirim) |
+| `/yayin ayar` | Seçeneksiz: takip edilenler ve ayarlar. `kanal`, genel `rol`, `kaldir`, `test:True` (örnek bildirim) |
+| `/yayin rol` | Bir yayıncıya genel rol yerine kendi rolünü verir; `kaldir:Kendi rolünü kaldır` genel role döndürür |
 
 | Platform | Hız | Gereken |
 |---|---|---|
@@ -368,10 +446,10 @@ takip etmek istedikleri yayıncıların rolünü alabilir. Kanal seçilmeden ilk
 
 ### Haber bildirimleri
 
-`/haber` ile haber sitelerinin yeni haberleri bir kanala duyurulur (`ekle`, `cikar`, `ayar`). Sitelerin
+`/haber` ile haber sitelerinin yeni haberleri bir kanala duyurulur (`ekle`, `cikar`, `ayar`, `rol`). Sitelerin
 kendi RSS/Atom beslemeleri okunur; anahtar ya da hesap gerekmez.
 
-- **Konuya göre etiket:** her kaynağın kendi rolü olabilir (`/haber ekle adres: rol:` ya da `/haber ayar kaynak: rol:`).
+- **Konuya göre etiket:** her kaynağın kendi rolü olabilir (`/haber ekle adres: rol:` ya da `/haber rol kaynak: rol:`).
   Örneğin oyun sitelerine `@Oyun Haberleri`, teknoloji sitelerine `@Teknoloji Haberleri` verilir; üyeler bu rolleri rol
   menüsünden alır ve yalnızca ilgilendikleri haberlerde etiketlenir. Kendi rolü olmayan kaynak genel haber rolünü kullanır.
 
@@ -383,7 +461,7 @@ kendi RSS/Atom beslemeleri okunur; anahtar ya da hesap gerekmez.
 
 ### Instagram gönderi bildirimleri
 
-`/instagram` ile seçilen hesapların yeni gönderileri bir kanala duyurulur (`ekle`, `cikar`, `ayar`); her hesabın kendi etiket rolü olabilir.
+`/instagram` ile seçilen hesapların yeni gönderileri bir kanala duyurulur (`ekle`, `cikar`, `ayar`, `rol`); her hesabın kendi etiket rolü olabilir (`/instagram rol`).
 Sunucu başına 20 hesap. Instagram'ın resmi Business Discovery servisi kullanılır:
 
 - Yalnızca **profesyonel** (işletme / içerik üreticisi) ve herkese açık hesaplar takip edilebilir.
@@ -413,16 +491,16 @@ Bot 15 dakikada bir bedava oyunları ve mağaza indirimlerini kontrol eder:
 
 | Komut | Ne yapar |
 |---|---|
-| `/oyun ayar` | Seçeneksiz ayarları gösterir; seçenek verilirse yalnızca onları değiştirir (aşağıda) |
+| `/oyun ayar` | Kanal, rol ve @everyone. Seçeneksiz bütün ayarları gösterir; seçenek verilirse yalnızca onları değiştirir (aşağıda) |
+| `/oyun bedava` | Bedava oyunları açar/kapatır (`durum`); `magaza` ile mağaza seçer (varsayılan: açık; Steam, Epic ve GOG) |
+| `/oyun indirim` | İndirimleri açar/kapatır (`durum`); `magaza` ve `en-az-yuzde` (varsayılan: açık; Steam, Epic ve GOG; %50) |
 | `/oyun simdi` | Şu an yayında olan fırsatları hemen gönderir (sunucu başına 5 dakikada bir) |
 
 | `/oyun ayar` seçeneği | Ne yapar |
 |---|---|
 | `kanal` | Kanalı seçer ve bildirimleri başlatır |
-| `bedava`, `bedava-magaza` | Bedava oyunları açar/kapatır; mağaza seçer (varsayılan: açık; Steam, Epic ve GOG) |
-| `indirim`, `indirim-magaza`, `en-az-yuzde` | İndirimleri açar/kapatır; mağaza ve en az indirim oranı (varsayılan: açık; Steam, Epic ve GOG; %50) |
 | `rol` | Fırsat geldiğinde etiketlenecek rol |
-| `everyone` | Önemli fırsatlarda @everyone atılsın mı (en fazla 6 saatte bir; arada gelenlerde rol etiketlenir). Botta **@everyone, @here ve Tüm Rollerden Bahset** izni olmalı |
+| `everyone` | Önemli fırsatlarda @everyone atılsın mı (en fazla 6 saatte bir; arada gelenlerde rol etiketlenir). Botta ve açan kişide **@everyone, @here ve Tüm Rollerden Bahset** izni olmalı |
 | `kaldir` | Rol etiketlemesini kaldırır ya da bildirimleri kapatır |
 
 Kanal ilk seçildiğinde o an yayında olanlar gönderilmez, yalnızca sonradan çıkanlar bildirilir.
@@ -439,12 +517,15 @@ puanlar da yazar. Bir oyunun incelemesi bir kez yazılır, 60 gün saklanır ve 
 ### Soru cevaplama (`/sor`)
 
 `/sor soru:<metin>` soruyu Google'ın Gemini modeline sorar ve cevabı kanala yazar; `gizli` seçeneğiyle cevabı
-yalnızca soran görür. Cevaplar yanlış olabilir; her cevabın altında bu not yer alır.
+yalnızca soran görür. Soran o kanala kendisi yazamıyorsa cevap da yalnızca ona görünür. Sınır, kota ve hata
+mesajları her zaman yalnızca sorana gösterilir. Cevabın üstünde tekrarlanan sorudaki adresler tıklanamaz yazılır
+(`https[:]//`). Cevaplar yanlış olabilir; her cevabın altında bu not yer alır.
 
 Açık cevaplar Discord'da **Yanıtla** ile cevaplanarak sürdürülebilir: bot yanıt zincirini geriye doğru izler
 (en fazla 10 mesaj), önceki soru ve cevapları bağlam olarak modele gönderir ve cevabını yanıt olarak yazar. Her
 yanıt `/sor` hakkından bir tane kullanır. Bunun için `MESAJ_ICERIGI=1` gerekir; kapalıysa Discord yalnızca botu
 etiketleyen mesajların içeriğini verdiğinden, yanıt yalnızca etiket (Yanıtla'daki "@ AÇIK") açıkken çalışır.
+`/sor` Entegrasyonlar'dan sana ya da o kanala kapatıldıysa yanıtla sürdürmek de çalışmaz.
 
 - Model yalnızca metin üretir: sunucuda hiçbir işlem yapamaz ve cevabı kimseyi etiketleyemez.
 - Sorulan metin Google'a gönderilir. Ücretsiz katmanda Google bu metni ürünlerini geliştirmek için kullanabilir;
@@ -473,7 +554,9 @@ etiketleyen mesajların içeriğini verdiğinden, yanıt yalnızca etiket (Yanı
 
 `/ozetle` bulunduğun kanalın son mesajlarını (varsayılan 50, `adet` ile 10-100) yapay zekâya özetletir: konuşulan
 konular, varılan kararlar, açık kalan sorular. Özet varsayılan olarak yalnızca isteyene görünür; `paylas` seçeneğiyle
-kanala yazılır.
+kanala yazılır. Bunun için o kanala senin de yazabiliyor olman gerekir; yazamıyorsan özeti yalnızca sen görürsün.
+Sınır, kota ve hata mesajları her zaman yalnızca sana gösterilir. Özetin altında mesajların Google Gemini'ye
+gönderildiği yazar. Yaş sınırlı kanallar özetlenmez.
 
 - **Sunucu başına açılır.** Özetlenen mesajlar başkalarının yazdıklarıdır ve Google'a gönderilir; bu yüzden özellik
   varsayılan olarak kapalıdır, bir yönetici `/ayarla ozet durum:Açık` ile açar. Bot mesajları saklamaz.
@@ -487,13 +570,18 @@ kanala yazılır.
 
 ## Sunucuna ekledikten sonra
 
+Bot eklenince sunucunun sistem kanalına (oraya yazamıyorsa yazabildiği ilk metin kanalına) kısa bir karşılama kartı
+gönderir: nereden başlanacağını ve eksik izinlerini yazar. Henüz hiçbir ayarı yapılmamış sunucuda `/yardim`, Sunucuyu
+Yönet yetkisi olanlara doğrudan **🚀 Başlangıç** sayfasıyla açılır. `/ayarla goster` neyin açık olduğunu ve botun
+eksik izinlerini her zaman gösterir.
+
 Boş bir sunucuyu baştan kurmak istiyorsan `/sunucukur` ile başla ve amacına uyan şablonu seç (oyun, yayıncı, basit...);
 günlük, hoş geldin ve bildirim kanallarını, bildirim rollerini ve temel korumayı kendisi ayarlar. Hazır bir sunucuda:
 
 1. Sunucu Ayarları → Roller: **Voyager rolünü**, yöneteceği rollerin üstüne sürükle. Bot kendi rolünden yüksek
    kişilere işlem yapamaz ve yüksek rolleri veremez.
 2. `/ayarla gunluk kanal:` ile günlük kanalını seç.
-3. İstersen `/ayarla hosgeldin kanal: oto-rol:` ile karşılamayı aç.
+3. İstersen `/ayarla hosgeldin kanal: oto-rol:` ile karşılamayı aç; `mesaj:` ile metni değiştir, `test:True` ile dene.
 4. `/koruma filtre tur:Spam durum:Açık` ile otomatik korumayı aç. Ele geçirilmiş hesapların attığı dolandırıcılık
    resimlerine karşı `tur:Dolandırıcılık görseli` ile görsel denetimini de açabilirsin.
 5. Gerisi için `/yardim`.
@@ -507,7 +595,7 @@ Hazır botu kullanmak yerine kodu kendi Discord uygulamanla çalıştırmak iste
 
 ### 1. Node.js kur
 
-<https://nodejs.org> adresinden **LTS** sürümünü indirip kur (en az 18). Kurulumdan sonra terminali kapatıp yeniden aç.
+<https://nodejs.org> adresinden **LTS** sürümünü indirip kur (en az 22). Kurulumdan sonra terminali kapatıp yeniden aç.
 
 ### 2. Discord'da botu oluştur
 
@@ -542,14 +630,17 @@ npm start
 Terminalde `Bot hazır: ...` yazısını görünce bot çalışıyor demektir.
 
 `npm run komutlar` yalnızca komut eklediğinde ya da bir komutun adını/seçeneklerini değiştirdiğinde gerekir.
-Komutlar genel yüklenir: bot hangi sunucuya eklenirse orada kendiliğinden görünür.
+Komutların Türkçe adları da bununla yüklenir. Kodu güncellediğinde (ör. `/kilit` ve `/hatirlat` alt komutları
+değiştiğinde) bir kez çalıştır; çalıştırmazsan Discord eski komutları göstermeye devam eder. VPS'te `kur.sh` ve
+`vps/gonder.sh` bunu kendisi yapar. Komutlar genel yüklenir: bot hangi sunucuya eklenirse orada kendiliğinden görünür.
 
 ### 5. Botu sunucuna ekle
 
 Bot çalışırken tarayıcıda <http://localhost:8788> adresini aç. Sayfadaki bütün **Sunucuna ekle** düğmeleri aynı
 davete gider: bot, moderasyon, günlük, bildirimler, `/sunucukur` ve `/kilit` dahil bütün özellikleri için gereken
 izinlerle eklenir. Yönetici (Administrator) izni istenmez. Davet `bot` kapsamını ve izinleri açıkça taşır;
-Developer Portal'daki varsayılan kurulum ayarlarına bağlı değildir.
+Developer Portal'daki varsayılan kurulum ayarlarına bağlı değildir. `.env` içinde `CLIENT_ID` yoksa düğmeler davet
+yerine bu belgenin [Kendi botunu çalıştırmak](#kendi-botunu-çalıştırmak) bölümüne gider.
 
 Sonra Discord'da `/yardim` yaz; ana sayfanın altında botun gecikmesi görünür.
 
@@ -557,20 +648,33 @@ Sonra Discord'da `/yardim` yaz; ana sayfanın altında botun gecikmesi görünü
 
 Bot `127.0.0.1:8788` üzerinde küçük bir HTTP sunucusu açar. Bu sunucu iki iş görür:
 
-- **Tanıtım sayfası** (`src/site/`): başlık, özellikler, komut listesi ve "Sunucuna ekle" düğmesi.
-  [voyager.helyosfer.me](https://voyager.helyosfer.me) bu sayfadır. Arka planda NASA'nın
+- **Tanıtım sayfası** (`src/site/`): başlık, özellikler, komut listesi, davetin istediği izinlerin açıklaması ve
+  "Sunucuna ekle" düğmesi. [voyager.helyosfer.me](https://voyager.helyosfer.me) bu sayfadır. Komut listesi koddan
+  üretilir; komut eklenince ya da değişince sayfa kendiliğinden güncellenir. Sayfa dışarıdan hiçbir şey yüklemez
+  (yazı tipleri de sistemden gelir). `/gizlilik` sayfası botun neyi saklayıp neyi Google'a gönderdiğini ve kullanım
+  şartlarını anlatır. `YAYIN_ADRESI` doluysa sayfa paylaşım kartı için `og:url` ve `og:image` (`/paylasim.jpg`)
+  etiketlerini de taşır. Arka planda NASA'nın
   [Big Bang animasyonu](https://svs.gsfc.nasa.gov/12656) oynar (kaynak: NASA's Goddard Space Flight
   Center/CI Lab): patlama bir kez, ardından galaksilerin uçuştuğu kısa bir döngü. Film (`/film.mp4`) ve ilk karesi (`/film.jpg`) botun sunucusundan değil, web
   sunucusundan verilir (aşağıdaki Caddy örneği); dosyalar yoksa zemin siyah kalır.
 - **Twitch ve Kick webhook'ları** (`/twitch`, `/kick`): yayın başladığında platformlar buraya haber verir.
   Gelen her istek imzasıyla doğrulanır.
 
-Sunucu yalnızca kendi makinesinden erişilir; internete web sunucunla açarsın. Caddy örneği:
+Sunucu yalnızca kendi makinesinden erişilir; internete web sunucunla açarsın. Bot şu yolları verir: `/`
+(ve `/index.html`), `/gizlilik`, `/film.js`, `/sahne.js`, `/paylasim.jpg`, webhook'lar için `/twitch` ve `/kick`.
+Başka her yol 404 döner. `/film.mp4` ve `/film.jpg`'yi web sunucusu verir. Caddy örneği (`/etc/caddy/Caddyfile`):
 
 ```
+{
+	admin unix//run/caddy/admin.sock|0600
+}
+
 voyager.ornek.com {
 	@film path /film.mp4 /film.jpg
 	handle @film {
+		# Yalnızca sorgusuz ya da ?v=<sayı> istekleri: rastgele sorgu önbelleği atlatamaz
+		@yabanci expression `{query} != "" && !{query}.matches("^v=[0-9]{1,4}$")`
+		respond @yabanci 404
 		root * /var/www/voyager
 		header Cache-Control "public, max-age=604800"
 		file_server
@@ -580,6 +684,43 @@ voyager.ornek.com {
 	}
 }
 ```
+
+**Yönetim arayüzü.** Caddy'nin yönetim arayüzü varsayılan olarak `localhost:2019`'da parolasız açıktır: makinedeki
+her süreç (ele geçirilmiş bir bot da) bütün yapılandırmayı değiştirebilir. Örneğin başındaki blok onu yalnızca
+Caddy'nin kendi kullanıcısının ve root'un girebildiği bir sokete taşır; blok Caddyfile'ın en başında durmalı.
+Soketin klasörü için bir kez:
+
+```bash
+sudo systemctl edit caddy
+```
+
+Açılan dosyaya şunu yaz ve kaydet:
+
+```
+[Service]
+RuntimeDirectory=caddy
+RuntimeDirectoryMode=0750
+```
+
+Yönetim adresi değiştiği için bu sefer `reload` yetmez, bir kez yeniden başlat:
+
+```bash
+sudo systemctl restart caddy
+```
+
+Sonra eski adresin kapandığını doğrula; şu komut `kapalı` yazmalı:
+
+```bash
+curl -s localhost:2019/config/ || echo kapalı
+```
+
+Sonraki değişikliklerde `sudo systemctl reload caddy` eskisi gibi çalışır.
+
+**Cloudflare.** Site Cloudflare arkasındaysa sunucunun güvenlik duvarında 80 ve 443'ü yalnızca
+[Cloudflare'in IP aralıklarına](https://www.cloudflare.com/ips/) aç; yoksa sunucunun IP'sine doğrudan gidilerek
+Cloudflare atlanır (aynı sunucudaki öteki siteleri de etkiler). Cloudflare panelinde bu alan adı için **Web Analytics**
+(RUM) kapalı olmalı: açıksa Cloudflare sayfaya kendi betiğini ekler, sayfanın güvenlik politikası (CSP) onu bilerek
+engeller ve tarayıcı konsolunda hata görünür.
 
 Film dosyaları hazır olarak `vps/film/` klasöründe durur; durum ve sunucu düzeni `vps/film/README.md`'de.
 Yeniden üretmek için `vps/film-hazirla.sh` (sonuç ~10 MB, 1080p, sessiz). Betik patlamayı yumuşatır,
@@ -591,10 +732,11 @@ sudo mkdir -p /var/www/voyager && sudo cp film.mp4 film.jpg /var/www/voyager/
 ```
 
 Film değişince `src/site/index.html`'deki `?v=` sayısını artır; yoksa tarayıcılar ve Cloudflare bir hafta
-boyunca eski dosyayı verebilir.
+boyunca eski dosyayı verebilir. Filmi sunucuda güncellerken root olarak `/home/voyager-deploy` altına hiçbir şey
+yazma; güvenli adımlar `vps/film/README.md`'de.
 
 `.env` içinde `YAYIN_ADRESI=https://voyager.ornek.com` olur; Kick uygulamasının webhook adresi
-`https://voyager.ornek.com/kick` olarak girilir.
+`https://voyager.ornek.com/kick` olarak girilir. Sayfanın paylaşım kartı da bu adresi kullanır.
 
 ### Botu başka sunuculara açmak
 
@@ -611,12 +753,13 @@ uygulamanın sahibi kullanabilir: botun bulunduğu sunucuları gösterir, istene
 ### İlk kurulum
 
 `kur.sh` botu `/opt/voyager` altına kurar ve ayrı, yetkisiz bir kullanıcıyla `systemd` servisi olarak başlatır.
-Node.js yoksa onu da kurar. Çökerse veya sunucu yeniden başlarsa bot kendiliğinden açılır.
+Node.js yoksa onu da kurar; varsa en az 22 olmalı (eskiyse betik durur, başka bir uygulama o sürüme bağlı olabileceği
+için kendisi yükseltmez). Çökerse veya sunucu yeniden başlarsa bot kendiliğinden açılır.
 
 Dosyaları sunucuya gönder (kendi bilgisayarından):
 
 ```bash
-scp -r package.json package-lock.json .env.example kur.sh src KULLANICI@IP:voyager/
+scp -r package.json package-lock.json .env.example kur.sh vps/voyager-yedek.sh src KULLANICI@IP:voyager/
 ```
 
 Sunucuda:
@@ -628,26 +771,57 @@ cd ~/voyager && sudo bash kur.sh
 İlk çalıştırmada `.env` dosyasını oluşturup durur. `sudo nano /opt/voyager/.env` ile doldur,
 sonra aynı komutu tekrar çalıştır.
 
+`kur.sh` ayrıca şunları kurar:
+
+- **Bağımlılık kurulumu için ayrı kullanıcı** (`voyager-kurulum`): `npm ci` bot kullanıcısıyla değil bununla çalışır.
+  Ele geçirilmiş bir bot, kurulum sürerken paketlerin arasına dosya koyamaz.
+- **Ek servis kısıtlamaları:** sistem çağrısı süzgeci (`SystemCallFilter`), başka süreçlerin görünmemesi
+  (`ProtectProc=invisible`), saat ve çekirdek kayıtlarına erişim yok (`ProtectClock`, `ProtectKernelLogs`), en fazla
+  768 MB bellek (`MemoryMax`) ve 256 süreç/iş parçacığı (`TasksMax`). Bot bellek sınırını aşarsa yalnızca o yeniden
+  başlar; makinedeki öteki servisler etkilenmez. Bu kısıtlamalar Linux'ta henüz denenmedi; bot başlamazsa `kur.sh`
+  hangi satırların silineceğini yazar.
+- **Çökme döngüsü sınırı:** bot 15 dakikada 20 kez başlatılırsa systemd denemeyi bırakır ve kayda hata yazılır
+  (aşağıdaki İşletim tablosu). Sorunu giderince botu elle başlatırsın.
+- **Günlük yedek:** `data/` her gün 04:30'da `/var/backups/voyager` altına arşivlenir (`voyager-yedek.timer`). Klasöre
+  yalnızca root girer (700), son 14 arşiv tutulur. `vps/voyager-yedek.sh` gönderilmezse yedek kurulmaz ve `kur.sh`
+  bunu söyler. Yedekler aynı diskte durur; arada bir başka bir yere kopyala. Geri yükleme adımları
+  `vps/voyager-yedek.sh`'ın başında.
+
 ### Güncelleme
 
 Her güncellemede dosyaları elle kopyalamak yerine, tek komutla gönderen bir düzen kurabilirsin.
 
-Bir kez, sunucuda (`vps/erisim-kur.sh` dosyasını ve bilgisayarında ürettiğin SSH anahtarının `.pub` dosyasını gönderdikten sonra):
+Bir kez, kendi bilgisayarından iki betiği ve SSH anahtarının `.pub` dosyasını sunucudaki yönetici hesabına
+(`voyager-deploy`'a değil) aynı klasöre gönder:
 
 ```bash
-sudo bash erisim-kur.sh anahtar.pub
+scp vps/erisim-kur.sh vps/voyager-guncelle.sh ~/.ssh/voyager_vps.pub KULLANICI@IP:
 ```
 
-Bu, yalnızca SSH anahtarıyla girebilen ve root olarak yalnızca botu güncelleyen betiği ve bot kayıtlarını
-okuyan iki sabit komutu (`sudo journalctl -u voyager -n 200 --no-pager`, `sudo journalctl -u voyager -f --no-pager`)
-çalıştırabilen `voyager-deploy` kullanıcısını kurar. Önce `kur.sh`'ın son sürümü çalıştırılmış olmalı. Sonra bilgisayarında `vps/.hedef` dosyasına hedefi yaz
-(ör. `voyager-deploy@SUNUCU_ADRESI`; bu dosya repoya girmez) ve her güncellemede:
+Sunucuda:
+
+```bash
+sudo bash erisim-kur.sh voyager_vps.pub
+```
+
+Bu, yalnızca SSH anahtarıyla girebilen ve root olarak yalnızca botu güncelleyen betiği
+(`/usr/local/sbin/voyager-guncelle`, depoda `vps/voyager-guncelle.sh`) ve bot kayıtlarını okuyan iki sabit komutu
+(`sudo journalctl -u voyager -n 200 --no-pager`, `sudo journalctl -u voyager -f --no-pager`) çalıştırabilen
+`voyager-deploy` kullanıcısını kurar. Önce `kur.sh`'ın son sürümü çalıştırılmış olmalı. Anahtar `restrict` ile
+kısıtlanır: komut çalıştırıp dosya gönderebilir, ama terminal (pty) açamaz ve port yönlendiremez.
+
+Sonra bilgisayarında `vps/.hedef` dosyasına hedefi yaz (ör. `voyager-deploy@SUNUCU_ADRESI`; bu dosya repoya
+girmez) ve her güncellemede:
 
 ```bash
 bash vps/gonder.sh
 ```
 
-Betik commit'i değil, o an klasörde duran `src/` içeriğini gönderir; göndermeden önce klasörde ne olduğuna bak.
+Betik commit'i değil, o an klasörde duran `src/` içeriğini (ve `package.json`, `package-lock.json`) gönderir;
+göndermeden önce klasörde ne olduğuna bak. `kur.sh`, `vps/voyager-guncelle.sh` ya da `vps/voyager-yedek.sh`
+değiştiyse onlar bu yoldan **gitmez**: yukarıdaki gibi gönderip sunucuda yönetici hesabıyla `sudo bash kur.sh` ya da
+`sudo bash erisim-kur.sh` çalıştır. `erisim-kur.sh` anahtarsız çalıştırılırsa kayıtlı anahtarlar korunur; betik,
+sudo kuralları ve anahtarların `restrict` kısıtı yenilenir. Eski kurulumlarda anahtara `restrict` böyle eklenir.
 
 ### İşletim
 
@@ -656,6 +830,10 @@ Betik commit'i değil, o an klasörde duran `src/` içeriğini gönderir; gönde
 | Canlı kayıtları izle | `sudo journalctl -u voyager -f` |
 | Durumu gör | `sudo systemctl status voyager` |
 | Yeniden başlat | `sudo systemctl restart voyager` |
+| Çökme ya da yedek hatası var mı? | `sudo journalctl -t voyager-ariza -p err` ve `systemctl --failed` |
+| Çökme sınırına takılan botu yeniden aç | `sudo systemctl reset-failed voyager; sudo systemctl start voyager` |
+| Yedekleri gör | `sudo ls -l /var/backups/voyager` |
+| Hemen yedek al | `sudo systemctl start voyager-yedek` |
 
 ## Güvenlik
 
@@ -664,13 +842,35 @@ Betik commit'i değil, o an klasörde duran `src/` içeriğini gönderir; gönde
 - **Ayarlar ve kayıtlar** `data/` klasöründedir; bu klasör de repoya girmez ve yalnızca bota açıktır.
 - **Servis** (`kur.sh` ile kurulduğunda) kısıtlı çalışır: dosya sistemini salt okunur görür, yalnızca `data/` klasörüne yazabilir.
   Kod ve bağımlılıklar root'a aittir; güncellemede gönderilen kod (komut yükleme, bağımlılık kurulumu) da aynı
-  kısıtlamalarla çalışır.
+  kısıtlamalarla çalışır. Bağımlılıkları bot kullanıcısından ayrı bir kullanıcı kurar. Bellek ve süreç sayısı
+  sınırlıdır; art arda çöken bot durdurulur ve kayda hata yazılır.
+- **Yedek:** `data/` her gün yalnızca root'un girebildiği bir klasöre yedeklenir (son 14 gün).
+- **Güncelleme hesabı** (`voyager-deploy`) yalnızca SSH anahtarıyla girer; anahtar `restrict` ile kısıtlıdır.
+  Root, bu hesabın ev klasörüne hiçbir şey yazmaz (film güncellemesi dahil; bkz. `vps/film/README.md`).
 - **Webhook'lar** imzasıyla doğrulanır; 10 dakikadan eski mesajlar reddedilir.
 - **Etiketler:** kullanıcının yazdığı metindeki `@everyone` ve rol etiketleri bildirim göndermez.
 - **Mesaj içeriği** yalnızca `MESAJ_ICERIGI=1` ise okunur ve yalnızca sunucunun kendi log kanalına yazılır.
 - **Yapay zekâ** çıktısına güvenilmez: cevap ve incelemeler etiketler kapalı gönderilir, bağlantılar etkisizleştirilir,
   uzunluk sınırlanır. Mağaza metni ve resimdeki yazılar modele yalnızca veri olarak verilir. Gemini anahtarı yalnızca
   istek başlığında gider.
+
+### Denetim (Aralık 2026)
+
+Bot Aralık 2026'da güvenlik ve kullanıcı deneyimi açısından yeniden denetlendi. Bulgular, önem dereceleri ve çözüm
+planı: [DENETIM_2026-12.md](DENETIM_2026-12.md). Bu sürümdeki düzeltmelerden bazıları:
+
+- `/yardim` paneli ve `/sor` yanıtları Entegrasyonlar'daki komut kısıtlamalarına uyuyor.
+- İletilen mesajlar her korumadan geçiyor; gizli bağlantı denetimi tırnak, biçimlendirme ve bozuk adreslerle
+  atlatılamıyor.
+- Görsel denetiminin kararları, kuyruğu ve günlük payı sunucu başına.
+- `/kilit bitir` başka bir sunucunun kilit kaydına dokunmuyor.
+- Kullanıcı adına herkese açık yazan komutlar (`/sor`, `/ozetle paylas`, kanal ayarları) kullanıcının o kanala
+  yazabildiğini denetliyor.
+- Film güncelleme yönergesi root'u güncelleme hesabının klasörüne yazdırmıyor; servis ve güncelleme hesabı
+  sıkılaştırıldı, `data/` yedekleniyor.
+
+Kalan riskler ve doğrulanamayanlar (sunucudaki Caddy ve güvenlik duvarı ayarları, Linux'ta denenmemiş servis
+kısıtlamaları) da aynı belgede.
 
 ### Bağımsız denetim (Ekim 2026)
 
@@ -711,7 +911,8 @@ Bilinen sınırlar:
 - `/sor` modeli kendi talimatlarını yazabilir. Talimatlar zaten bu depoda açık ve gizli bilgi içermez.
 
 Ayrıntılı kurallar ve yayından önce yapılacak kontroller: [SECURITY_PROTOCOL.md](SECURITY_PROTOCOL.md). Denetim
-bulguları: [SECURITY_AUDIT.md](SECURITY_AUDIT.md). Güvenlik kurallarının testleri `npm test` ile çalışır.
+bulguları: [SECURITY_AUDIT.md](SECURITY_AUDIT.md) (Ekim 2026) ve [DENETIM_2026-12.md](DENETIM_2026-12.md) (Aralık
+2026). Güvenlik kurallarının testleri `npm test` ile çalışır.
 
 Bir güvenlik sorunu bulursan herkese açık bir kayıt açmak yerine [helyosfer.me](https://helyosfer.me)
 üzerindeki iletişim bilgileriyle haber ver.
@@ -722,15 +923,18 @@ Bir güvenlik sorunu bulursan herkese açık bir kayıt açmak yerine [helyosfer
 kur.sh                VPS kurulum betiği
 vps/
   erisim-kur.sh       Sunucuda güncelleme kullanıcısını kurar
+  voyager-guncelle.sh Sunucuda gönderilen kodu alıp botu yeniden başlatan betik (erisim-kur.sh kurar)
+  voyager-yedek.sh    data/ klasörünün günlük yedeği (kur.sh kurar); geri yükleme adımları başında
   film-hazirla.sh     Sitenin arka plan filmini NASA videosundan hazırlar
   film/               Sitenin arka plan filmi, kaynağı ve durum notu
   gonder.sh           Kodu sunucuya gönderir ve botu yeniden başlatır
 src/
   index.js            Botun başlangıç noktası
-  komutlari-yukle.js  Komutları Discord'a tanıtır
+  komutlari-yukle.js  Komutları (Türkçe adlarıyla) Discord'a tanıtır
   commands/           Her dosya bir komut
   depo.js             Ayarları data/ klasörüne kaydeder
-  yardimci.js         Yetki kontrolleri ve log gönderme
+  yardimci.js         Yetki kontrolleri, Entegrasyonlar kısıtlamaları, log gönderme, karşılama kartı
+  onay.js             Geri alınamayan işlemlerden önceki "Emin misin?" adımı
   gunluk.js           Sunucu günlüğü
   koruma.js           Spam koruması ve küfür filtresi
   baglanti.js         Zararlı bağlantı denetimi
@@ -741,21 +945,21 @@ src/
   gorsel.js           Dolandırıcılık görseli denetimi
   sablonlar.js        /sunucukur şablonları: roller, kategoriler, kanallar, izinler, varsayılan ayarlar
   topluluk.js         /sunucukur kurulumu, üyelik onayı, ilgi ve bildirim rolleri, destek talepleri
-  bildirim-ayar.js    /oyun, /yayin, /haber, /instagram ayar alt komutlarının ortak kanal ve rol denetimi
+  bildirim-ayar.js    /oyun, /yayin, /haber, /instagram ayar alt komutlarının ortak kanal, rol ve kaldir seçenekleri
   kilit.js            Acil durum kilidi
   haber.js            Haber bildirimleri; haber-ayristir.js ayrı iş parçacığında çalışır
   instagram.js        Instagram gönderi bildirimleri
   yapayzeka.js        Gemini bağlantısı ve /sor
   yardim-rehberi.js   /yardim komut ve alt komut sayfalarının anlatımları, örnekleri ve notları
   yardim-gorevler.js  /yardim "Nasıl yapılır?" rehberleri ve başlangıç adımları
-  yardim-islemler.js  /yardim panelindeki işlemlerin adları (🔒 Kilitle, 🔨 Yasakla…)
+  yardim-islemler.js  /yardim panelindeki işlemlerin adları (🔒 Sunucuyu kilitle, 🔨 Yasakla…)
   komut-paneli.js     /yardim panelinden komut çalıştırma: komutun seçeneklerinden form kurar, komutu çalıştırır
   sohbet.js           /sor cevabına "Yanıtla" ile devam edilen konuşmalar
   inceleme.js         Oyun fırsatı kartlarındaki yapay zekâ incelemesi
   firsatlar.js        Oyun fırsatları
   hatirlatici.js      Hatırlatıcı zamanlayıcıları
   yayin/              Yayın bildirimleri (Twitch, Kick, YouTube) ve HTTP sunucusu
-  site.js, site/      Tanıtım sayfası
+  site.js, site/      Tanıtım sayfası, gizlilik sayfası ve paylaşım görseli
 test/                 Güvenlik, özellik ve komut testleri (npm test), Discord deneme listesi
 ```
 
