@@ -13,6 +13,7 @@ const yayin = require('./yayin');
 const koruma = require('./koruma');
 const instagram = require('./instagram');
 const haber = require('./haber');
+const minecraft = require('./minecraft');
 const yapayzeka = require('./yapayzeka');
 const topluluk = require('./topluluk');
 const kilit = require('./kilit');
@@ -79,6 +80,7 @@ client.once(Events.ClientReady, (c) => {
   yayin.baslat(client);
   instagram.baslat(client);
   haber.baslat(client);
+  minecraft.baslat(client);
   if (yapayzeka.hazir()) {
     const { ayar } = yapayzeka;
     const kapsam = yapayzeka.izinListesi().size ? `yalnızca ${yapayzeka.izinListesi().size} sunucuda (GEMINI_SUNUCULAR)` : 'her sunucuda';

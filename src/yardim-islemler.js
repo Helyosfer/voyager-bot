@@ -52,6 +52,11 @@ module.exports = {
   'instagram rol': { simge: '🏷️', ad: 'Hesaba özel rol' },
   'instagram ekle': { simge: '➕', ad: 'Instagram hesabı ekle' },
   'instagram cikar': { simge: '➖', ad: 'Instagram hesabı çıkar' },
+  'minecraft ekle': { simge: '⛏️', ad: 'Minecraft sunucusu ekle' },
+  'minecraft cikar': { simge: '➖', ad: 'Minecraft sunucusu çıkar' },
+  'minecraft ayar': { simge: '⚙️', ad: 'Minecraft bildirimi ayarları' },
+  'minecraft rol': { simge: '🏷️', ad: 'Minecraft sunucusuna özel rol' },
+  'minecraft durum': { simge: '📊', ad: 'Minecraft sunucuları şu an açık mı?' },
 
   // --- Topluluk ---
   'seviye goster': { simge: '📊', ad: 'Seviyeni gör' },

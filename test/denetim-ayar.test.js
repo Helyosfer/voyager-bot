@@ -46,7 +46,7 @@ test('KD-11: ayar kaldırmak her yerde aynı "kaldir" seçeneğiyle; boş bırak
   }
   // Ayarı olan her alt komutta kaldırma yolu var
   const kaldirAdlari = new Set(kaldirlar.map((k) => k.ad));
-  for (const ad of ['/ayarla gunluk', '/ayarla hosgeldin', '/seviye ayar', '/seviye odul', '/uyari kural', '/oyun ayar', '/yayin ayar', '/yayin rol', '/haber ayar', '/haber rol', '/instagram ayar', '/instagram rol']) {
+  for (const ad of ['/ayarla gunluk', '/ayarla hosgeldin', '/seviye ayar', '/seviye odul', '/uyari kural', '/oyun ayar', '/yayin ayar', '/yayin rol', '/haber ayar', '/haber rol', '/instagram ayar', '/instagram rol', '/minecraft ayar', '/minecraft rol']) {
     assert.ok(kaldirAdlari.has(ad), ad);
   }
 });

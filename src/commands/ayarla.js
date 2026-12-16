@@ -135,6 +135,7 @@ function genelBakis(interaction) {
     kanalSatiri(a.yayinKanali, 'Yayın bildirimleri', '`/yayin ayar kanal:`'),
     kanalSatiri(a.haberKanali, 'Haber bildirimleri', '`/haber ayar kanal:`'),
     instagram.hazir() && instagram.izinli(sunucuId) ? kanalSatiri(a.instagramKanali, 'Instagram bildirimleri', '`/instagram ayar kanal:`') : yok('Instagram bildirimleri'),
+    kanalSatiri(a.minecraftKanali, 'Minecraft sunucu bildirimleri', '`/minecraft ayar kanal:`'),
     satir(kurallar.length > 0, 'Otomatik uyarı kuralları', `${kurallar.length} kural`, '`/uyari kural`'),
     zekaHazir ? satir(a.ozetAcik === true, 'Kanal özetleri (`/ozetle`)', null, '`/ayarla ozet durum:Açık`') : yok('Kanal özetleri (`/ozetle`)'),
   ];

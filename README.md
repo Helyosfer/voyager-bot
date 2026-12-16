@@ -60,6 +60,7 @@ Node.js ve [discord.js](https://discord.js.org) ile yazıldı. Kodu alıp kendi 
 - **Haberler:** takip ettiğin sitelerin yeni haberlerini duyurur (RSS).
 - **Instagram:** seçtiğin hesapların yeni gönderilerini duyurur (ayrıca kurulum ister).
 - **Oyun fırsatları:** Steam, Epic ve GOG'daki bedava oyunları ve indirimleri Türkiye fiyatlarıyla duyurur.
+- **Minecraft sunucuları:** takip ettiğin Minecraft sunucusu açılınca (istersen kapanınca da) haber verir.
 - **Karşılama:** yeni üyeye hoş geldin mesajı (metni değiştirilebilir) ve otomatik rol.
 - **Rol menüsü:** üyeler düğmeye basarak seçtiğin rolleri alıp bırakır.
 - **Seviye sistemi:** mesaj yazdıkça XP, seviye atlayınca duyuru ve ödül rolleri, sıralama.
@@ -96,6 +97,7 @@ diliyle gösterilir.
 | `/yayin` | Canlı yayın bildirimlerini ayarlar (Twitch, Kick, YouTube) | Sunucuyu Yönet |
 | `/haber` | Haber sitelerinin yeni haberlerini duyurur (RSS) | Sunucuyu Yönet |
 | `/instagram` | Instagram hesaplarının yeni gönderilerini duyurur | Sunucuyu Yönet |
+| `/minecraft` | Minecraft sunucusu açılınca (istersen kapanınca da) duyurur; `durum` anlık oyuncu sayısını gösterir | Sunucuyu Yönet |
 | `/oyun` | Bedava oyun ve indirim bildirimlerini ayarlar (Steam, Epic, GOG) | Sunucuyu Yönet |
 
 Yetki gerektiren komutlar yalnızca o yetkisi olanlara görünür. `/ban`, `/kick`, `/sustur` ve `/uyari ver` ayrıca rol sırasına
@@ -470,6 +472,32 @@ Sunucu başına 20 hesap. Instagram'ın resmi Business Discovery servisi kullan�
 - Anında değildir; hesaplar yaklaşık 5 dakikada bir kontrol edilir (hesap sayısı arttıkça aralık uzar).
 - Botun sahibinin, bir Facebook Sayfasına bağlı profesyonel bir Instagram hesabı ve bir Meta geliştirici uygulaması olmalıdır.
   `.env` içinde `META_APP_ID`, `META_APP_SECRET` ve `INSTAGRAM_TOKEN` doldurulur; bot jetonu uzun ömürlüsüyle değiştirip kendisi yeniler.
+
+### Minecraft sunucu bildirimleri
+
+`/minecraft` ile takip edilen Minecraft (Java sürümü) sunucusu açılınca seçilen kanala duyurulur. Eklenti, hesap ya da
+anahtar gerekmez: bot, oyunun sunucu listesinde yaptığı durum sorgusunu (Server List Ping) dakikada bir yapar; sunucuya
+oyuncu olarak girmez.
+
+| Komut | Ne yapar |
+|---|---|
+| `/minecraft ekle` | Sunucu adresi (ör. `oyun.ornek.com` ya da `oyun.ornek.com:25570`), isteğe bağlı ad ve o sunucuya özel etiket rolü. Sunucu o an kapalı olsa da eklenir |
+| `/minecraft cikar` | Sunucuyu takipten çıkarır (yazarken takip edilenler önerilir) |
+| `/minecraft ayar` | Seçeneksiz: sunucular, son bilinen durumları ve ayarlar. `kanal`, genel `rol`, `kapanis` (kapanış bildirimi, varsayılan açık), `kaldir`, `test:True` (örnek bildirim) |
+| `/minecraft rol` | Bir sunucuya genel rol yerine kendi rolünü verir; `kaldir:Kendi rolünü kaldır` genel role döndürür |
+| `/minecraft durum` | Sunucuları hemen sorgular: açık mı, oyuncu sayısı, sürüm, gecikme |
+
+- **Açılış** en geç bir dakika içinde duyurulur: kartta sunucunun açıklaması, oyuncu sayısı ve sürümü yazar, rol etiketlenir.
+- **Kapanış** anlık kopmalar duyurulmasın diye sunucuya 3 dakika (art arda 3 sorgu) ulaşılamayınca duyurulur; kimse
+  etiketlenmez. `/minecraft ayar kapanis:Kapalı` ile kapatılır.
+- Bot yeniden başlayınca zaten açık olan sunucu yeniden duyurulmaz; son durumlar `data/minecraft-durum.json`'da tutulur.
+- Port yazılmazsa oyun gibi önce sunucunun SRV kaydına (`_minecraft._tcp`), yoksa 25565'e bakılır. Kapalıyken de cevap
+  veren barındırma servisleri (ör. Aternos, sürüm yerine "Offline" yazar) kapalı sayılır.
+- **Güvenlik:** Adresi sunucu yöneticisi verir, bağlantıyı bot kurar. Bu yüzden yalnızca herkese açık adreslere
+  (özel ağlar, `localhost` ve bulut üst veri adresleri hariç; haber kaynaklarıyla aynı liste) ve 1024'ten büyük portlara
+  bağlanılır; DNS'in verdiği adres denetlenir ve bağlantı doğrudan o adrese kurulur. Cevap en fazla 128 KB okunur,
+  sorgu 5 saniyede kesilir, sunucunun açıklaması bildirimde biçimlendirme ve bağlantı taşımaz.
+- Sunucu başına 10, bir sahibin bütün sunucularında toplam 20 Minecraft sunucusu. Bedrock sürümü desteklenmez.
 
 ### Oyun fırsatları
 

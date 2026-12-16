@@ -624,6 +624,7 @@ const BILDIRIM_KOMUTLARI = [
   { ad: 'yayin', kanalAyari: 'yayinKanali', rolAyari: 'yayinRol' },
   { ad: 'haber', kanalAyari: 'haberKanali', rolAyari: 'haberRol' },
   { ad: 'instagram', kanalAyari: 'instagramKanali', rolAyari: 'instagramRol' },
+  { ad: 'minecraft', kanalAyari: 'minecraftKanali', rolAyari: 'minecraftRol' },
 ];
 // Konsola hata yazan işlemler test çıktısını kirletmesin
 async function hatasiz(islem) {

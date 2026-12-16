@@ -25,7 +25,7 @@ const BOLUMLER = [
   { id: 'genel', simge: '🧭', ad: 'Genel', ozet: 'Herkesin kullanabildiği komutlar', komutlar: ['sor', 'ozetle', 'hatirlat', 'yardim'] },
   { id: 'moderasyon', simge: '🛡️', ad: 'Moderasyon', ozet: 'Uyarma, susturma, atma, yasaklama, mesaj temizleme', komutlar: ['uyari', 'sustur', 'kick', 'ban', 'unban', 'temizle'] },
   { id: 'guvenlik', simge: '🚨', ad: 'Güvenlik', ozet: 'Spam, küfür ve dolandırıcılık filtresi; acil durum kilidi', komutlar: ['koruma', 'kilit'] },
-  { id: 'bildirim', simge: '📣', ad: 'Bildirimler', ozet: 'Oyun fırsatları, canlı yayınlar, haberler', komutlar: ['oyun', 'yayin', 'haber', 'instagram'] },
+  { id: 'bildirim', simge: '📣', ad: 'Bildirimler', ozet: 'Oyun fırsatları, canlı yayınlar, haberler, Minecraft sunucuları', komutlar: ['oyun', 'yayin', 'haber', 'instagram', 'minecraft'] },
   { id: 'topluluk', simge: '🎉', ad: 'Topluluk', ozet: 'Seviyeler, çekilişler, rol menüleri', komutlar: ['seviye', 'cekilis', 'rolmenu'] },
   { id: 'sunucu', simge: '⚙️', ad: 'Sunucu ayarları', ozet: 'Log kanalı, hoş geldin, otomatik rol, hazır kurulum', komutlar: ['ayarla', 'sunucukur', 'sunucusil'] },
 ];

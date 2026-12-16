@@ -217,6 +217,26 @@ module.exports = {
     ],
   },
 
+  minecraft: {
+    anlatim:
+      'Takip ettiğin Minecraft (Java sürümü) sunucusu açılınca seçtiğin kanala haber verir; istersen kapanınca da. Sunucunun adresini vermen yeterli: eklenti, hesap ya da anahtar gerekmez, bot sunucuya oyuncu olarak girmez.',
+    ornekler: [
+      '/minecraft ekle adres:oyun.ornek.com ad:Survival rol:@Minecraft',
+      '/minecraft ekle adres:oyun.ornek.com:25570',
+      '/minecraft ayar kanal:#minecraft rol:@Minecraft',
+      '/minecraft ayar kapanis:Kapalı',
+      '/minecraft durum',
+      '/minecraft cikar sunucu:oyun.ornek.com',
+    ],
+    notlar: [
+      'Sunucular dakikada bir kontrol edilir. Açılış en geç bir dakika içinde duyurulur ve rol etiketlenir; kapanış, anlık kopmalar duyurulmasın diye 3 dakika ulaşılamayınca duyurulur ve kimse etiketlenmez.',
+      'Sunucu kapalıyken de eklenebilir: açıldığı anda haber gelir. Kanal seçmeden ilk sunucuyu eklersen komutu yazdığın kanal bildirim kanalı olur.',
+      'Port yazmazsan oyun gibi önce sunucunun SRV kaydına, yoksa 25565\'e bakılır. Kapalıyken "Offline" diye cevap veren barındırma servisleri (ör. Aternos) kapalı sayılır.',
+      'Yalnızca internetten erişilebilen sunucular takip edilebilir; ev ağındaki (192.168…) adresler ve 1024\'ten küçük portlar kabul edilmez. Sunucu başına en fazla 10 Minecraft sunucusu.',
+      'Bedrock sürümü sunucuları desteklenmiyor.',
+    ],
+  },
+
   // --- Topluluk ---
   seviye: {
     anlatim:
@@ -385,6 +405,19 @@ const ALTLAR = {
     },
     rol: { anlatim: 'Bir hesaba genel rol yerine kendi rolünü verir. `kaldir:Kendi rolünü kaldır` hesabı genel role döndürür.' },
     ekle: { anlatim: 'Kullanıcı adını ya da profil adresini yaz. Yalnızca herkese açık profesyonel hesaplar takip edilebilir.' },
+  },
+  minecraft: {
+    ekle: {
+      anlatim: 'Sunucunun adresini yaz (port farklıysa `adres:oyun.ornek.com:25570`). İstersen `ad` ile bildirimde görünecek adı, `rol` ile bu sunucuya özel etiket rolünü ver.',
+      notlar: ['Sunucu o an kapalı olsa da eklenir; açıldığında haber gelir.', 'Kanal seçilmemişse komutu yazdığın kanal bildirim kanalı olur.'],
+    },
+    ayar: {
+      anlatim:
+        'Seçeneksiz yazarsan sunucuları ve ayarları gösterir. `kanal` bildirim kanalını, `rol` açılışta etiketlenecek genel rolü seçer; `kapanis:Kapalı` kapanış bildirimlerini kapatır. `test` seçeneğinde **True**\'yu seçersen örnek bildirim gönderilir.',
+      notlar: ['`kaldir` ile genel rol etiketlemesini kaldırırsın ya da bildirimleri kapatırsın (sunucu listesi silinmez).'],
+    },
+    rol: { anlatim: 'Bir sunucuya genel rol yerine kendi rolünü verir: o sunucu açılınca yalnızca bu rol etiketlenir. `kaldir:Kendi rolünü kaldır` genel role döndürür.' },
+    durum: { anlatim: 'Sunucuları hemen sorgular: açık mı, kaç oyuncu var, sürümü ne. Sunucu seçmezsen listedekilerin hepsi gösterilir.' },
   },
   koruma: {
     filtre: {

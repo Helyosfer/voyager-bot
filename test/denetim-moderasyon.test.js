@@ -575,7 +575,8 @@ test('KD-07: /ayarla goster her özelliğin durumunu, eksik izinleri ve nasıl d
 
   // Hiçbir şey ayarlanmamış, botun yalnızca yazma izni var, mesaj içeriği ve yapay zekâ kapalı
   const bos = await goster('kd07-bos', { botIzinleri: [P.ViewChannel, P.SendMessages, P.EmbedLinks] });
-  assert.equal(bos.satirlar.length, 14);
+  assert.equal(bos.satirlar.length, 15);
+  assert.ok(bos.satirlar.includes('⚫ Kapalı · Minecraft sunucu bildirimleri → `/minecraft ayar kanal:`'));
   for (const s of bos.satirlar) assert.match(s, /^(⚫ Kapalı · .+ → `\/.+`|⚪ Kullanılamıyor · .+)$/, 'kapalı her satırda nasıl açılacağı yazar');
   assert.ok(bos.satirlar.includes('⚫ Kapalı · Log kanalı → `/ayarla gunluk kanal:`'));
   assert.ok(bos.satirlar.includes('⚫ Kapalı · Seviye sistemi → `/seviye ayar durum:Açık`'));

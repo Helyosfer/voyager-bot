@@ -157,6 +157,21 @@ Her satırda beklenen sonuç yazıyor. Farklı bir şey görürsen terminaldeki 
 - [ ] `http://127.0.0.1:8788/` açılıyor; bütün **Sunucuna ekle** düğmeleri aynı izin ekranını açıyor: kanal
       yönetimi ve @everyone etiketleme var, Yönetici yok. Sayfada başka davet bağlantısı yok.
 
+## Minecraft sunucu bildirimleri
+
+Önce `npm run komutlar` çalıştır. Elinde açıp kapatabildiğin bir Minecraft (Java) sunucusu olsun (ör. Aternos ya da
+kendi bilgisayarında açtığın ve internetten erişilebilen bir sunucu).
+
+- [ ] `/minecraft ekle adres:<sunucu> ad:Deneme` sunucu kapalıyken: "⚫ şu an kapalı" cevabı, komutun yazıldığı kanal
+      bildirim kanalı oluyor.
+- [ ] Sunucuyu aç: en geç bir dakika içinde "🟢 Deneme açıldı" kartı geliyor; açıklama, oyuncu sayısı ve sürüm yazıyor,
+      `/minecraft ayar rol:` ile seçilen rol etiketleniyor.
+- [ ] Sunucuyu kapat: yaklaşık 3 dakika sonra "🔴 Deneme kapandı" geliyor, kimse etiketlenmiyor. `kapanis:Kapalı`
+      seçince kapanış gelmiyor.
+- [ ] Botu yeniden başlat (sunucu açıkken): yeniden "açıldı" gelmiyor.
+- [ ] `/minecraft durum` oyuncu sayısını ve gecikmeyi gösteriyor; `/minecraft ayar test:True` örnek kart atıyor.
+- [ ] `/minecraft ekle adres:192.168.1.10` ve `adres:localhost` reddediliyor.
+
 ## Aralık 2026 düzeltmeleri
 
 `DENETIM_2026-12.md` sonrası yapılan değişiklikler. Önce `npm run komutlar` çalıştır: `/kilit`, `/hatirlat`, `/oyun`,
