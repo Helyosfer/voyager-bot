@@ -1,15 +1,21 @@
 // Giriş bölümünün arka planındaki filmi başlatır: NASA'nın Big Bang animasyonu, sessiz.
 // Patlama bir kez oynar; film sona gelince data-dongu saniyesine sarılır ve oradan sonrası döngüde döner.
 // Film inip oynamaya başlayana kadar ilk karesi (poster) görünür.
+// Film oynamaya başlayınca "Animasyonu durdur" düğmesi görünür (WCAG 2.2.2: 5 saniyeden uzun süren
+// hareket durdurulabilmeli).
 (() => {
   const film = document.getElementById('film');
   if (!film?.dataset.src) return;
 
-  // ~10 MB'lık bir dosya: hareket istemeyen, veri tasarrufu açık ya da bağlantısı yavaş olan ziyaretçiye yüklenmez;
-  // onlar yalnızca durağan ilk kareyi görür
+  // ~10 MB'lık bir dosya: hareket istemeyen, veri tasarrufu açık, bağlantısı 4g'den yavaş ya da ekranı küçük
+  // (telefon) olan ziyaretçiye yüklenmez; onlar yalnızca durağan ilk kareyi görür
+  // DÜZENLE: filmin indirilmeyeceği ekran genişliği
+  const KUCUK_EKRAN = '(max-width: 760px)';
   const baglanti = navigator.connection;
   const yavas = /(^|-)2g$|^3g$/.test(baglanti?.effectiveType ?? '');
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches || baglanti?.saveData || yavas) return;
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches || matchMedia(KUCUK_EKRAN).matches || baglanti?.saveData || yavas) return;
+
+  let durduruldu = false; // ziyaretçi düğmeyle durdurdu
 
   const dongu = Number(film.dataset.dongu);
   if (dongu > 0) {
@@ -25,17 +31,33 @@
     // Yedek: tarayıcı desteklemiyorsa ya da son kare atlanırsa
     film.addEventListener('ended', () => {
       film.currentTime = dongu;
-      film.play().catch(() => {});
+      if (!durduruldu) film.play().catch(() => {});
     });
   } else {
     film.loop = true;
   }
 
+  // Durdur / oynat düğmesi: film gerçekten oynamaya başlayınca görünür (otomatik oynatma engellenirse
+  // durduracak bir şey yoktur). aria-pressed: animasyon durdurulmuş mu.
+  const dugme = document.getElementById('film-dugme');
+  if (dugme) {
+    film.addEventListener('playing', () => (dugme.hidden = false), { once: true });
+    dugme.addEventListener('click', () => {
+      durduruldu = !durduruldu;
+      // autoplay açık kalırsa tarayıcı, film yeniden ekrana girince onu kendiliğinden sürdürebilir
+      film.autoplay = !durduruldu;
+      if (durduruldu) film.pause();
+      else film.play().catch(() => {});
+      dugme.setAttribute('aria-pressed', String(durduruldu));
+      dugme.textContent = durduruldu ? 'Animasyonu oynat' : 'Animasyonu durdur';
+    });
+  }
+
   const baslat = (adres) => {
     // autoplay açıkken tarayıcı, film ekran dışındayken onu kendisi duraklatır ve geri gelince sürdürür
-    film.autoplay = true;
+    film.autoplay = !durduruldu;
     film.src = adres;
-    film.play().catch(() => {}); // Otomatik oynatma engellenirse ilk kare durağan kalır
+    if (!durduruldu) film.play().catch(() => {}); // Otomatik oynatma engellenirse ilk kare durağan kalır
   };
 
   // Film önce tamamen indirilir, sonra bellekten oynar. Akarak oynayan film bağlantı filmin bit

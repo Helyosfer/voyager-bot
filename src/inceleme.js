@@ -109,8 +109,9 @@ const kisalt = (metin, sinir) => (metin.length > sinir ? `${metin.slice(0, sinir
 // Modelin yazdığı alanı karta konabilecek hale getirir; geçersizse null
 function alan(deger, sinir) {
   if (typeof deger !== 'string') return null;
-  // Adresler tamamen çıkarılır: incelemede bağlantıya yer yok
-  const temiz = baglantisiz(deger.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/\b(https?:\/\/|www\.)\S+/gi, '').replace(/\s+/g, ' ').trim()).replace(/@(everyone|here)/gi, '@​$1');
+  // Adresler tamamen çıkarılır: incelemede bağlantıya yer yok. Alan tek satıra indirildiği için satır başı
+  // yalnızca en baştadır; oradaki başlık (#) ya da dipnot (-#) işareti etkisizleştirilir.
+  const temiz = yapayzeka.basliklariKir(baglantisiz(deger.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/\b(https?:\/\/|www\.)\S+/gi, '').replace(/\s+/g, ' ').trim())).replace(/@(everyone|here)/gi, '@​$1');
   return temiz ? kisalt(temiz, sinir) : null;
 }
 
@@ -186,7 +187,7 @@ function karta(embed, inceleme) {
     { name: '⭐ Voyager puanı', value: `**${inceleme.puan.toLocaleString('tr-TR')}/10**${kaynak ? `\n-# ${kaynak}` : ''}`, inline: true },
   );
   const alt = embed.data.footer?.text;
-  embed.setFooter({ text: `${alt ? `${alt} · ` : ''}İnceleme yapay zekâ ile yazıldı, hata içerebilir` });
+  embed.setFooter({ text: `${alt ? `${alt} · ` : ''}İnceleme Steam mağaza bilgilerinden yapay zekâyla yazıldı, hata içerebilir` });
   return embed;
 }
 

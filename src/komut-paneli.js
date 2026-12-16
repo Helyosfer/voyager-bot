@@ -16,7 +16,7 @@ const {
   MentionableSelectMenuBuilder,
   MessageFlags,
 } = require('discord.js');
-const { komutYetkisiVar, hataMetni } = require('./yardimci');
+const { komutYetkisiVar, hataMetni, hataCevapla, yetkiEksikMetni, entegrasyonIzinleriniYukle, entegrasyonIzniVar } = require('./yardimci');
 
 // Discord bir formda en fazla 5 alan kabul eder
 const FORM_SINIRI = 5;
@@ -25,9 +25,26 @@ const kisalt = (metin, sinir) => (metin.length > sinir ? `${metin.slice(0, sinir
 // Panelden çalıştırılamayan komutlar: /yardim panelin kendisi
 const PANEL_DISI = new Set(['yardim']);
 
+// Entegrasyonlar kurallarının denetleneceği kişi ve kanal (bkz. yardimci.js)
+const kim = (interaction) => ({
+  client: interaction.client,
+  guild: interaction.guild,
+  uye: interaction.member,
+  // Önbellekte olmayan kanal (ör. botun görmediği özel bir konu) bilinmiyor sayılır: türü bilinmeden üst kanalın
+  // kuralı uygulanamaz, bu yüzden yönetici olmayanlara kapalıdır (bkz. entegrasyonIzniVar)
+  kanal: interaction.channel ?? null,
+  izinler: interaction.memberPermissions,
+});
+
+// Sunucunun Entegrasyonlar kurallarını okur (kısa süre saklanır). calistirilabilir son okunan kurallara
+// baktığı için paneli çizmeden ve komutu çalıştırmadan önce çağrılır.
+const izinleriYukle = (interaction) => (interaction.guildId ? entegrasyonIzinleriniYukle(interaction.client, interaction.guild) : Promise.resolve());
+
 // Komut bu üye için panelden çalıştırılabilir mi? Discord'un "komutu kim kullanabilir" denetimi
 // yalnızca komut yazılınca yapılır; panelde bu denetimi bot yapar. Sunucu yöneticilerinin
 // Entegrasyonlar bölümünden verdiği ek izinler burada geçmez: komutun bildirdiği yetki şarttır.
+// Aynı bölümden konan kısıtlamalar (komutu bir role, kişiye ya da kanala kapatmak) ise geçerlidir;
+// kurallar okunamadıysa Yönetici olmayanlar için komut kapalı sayılır.
 function calistirilabilir(interaction, komut) {
   return Boolean(
     komut &&
@@ -35,7 +52,8 @@ function calistirilabilir(interaction, komut) {
       !komut.sahipKomutu &&
       !PANEL_DISI.has(komut.data.name) &&
       komut.etkin?.() !== false &&
-      komutYetkisiVar(interaction, komut),
+      komutYetkisiVar(interaction, komut) &&
+      entegrasyonIzniVar(kim(interaction), komut.data.name),
   );
 }
 
@@ -256,17 +274,20 @@ function komutEtkilesimi(asil, komutAdi, secenekler, ek = {}) {
 
 // Komutu panelden çalıştırır. Yetki her seferinde, bu etkileşimdeki güncel izinlerle yeniden denetlenir.
 async function calistir(interaction, komut, hedef, degerler = new Map()) {
+  await izinleriYukle(interaction);
   if (!calistirilabilir(interaction, komut)) {
-    return interaction.reply({ content: '❌ Bu komutu kullanmak için gereken yetkin yok.', flags: MessageFlags.Ephemeral }).catch(() => {});
+    const content =
+      komut && !komutYetkisiVar(interaction, komut)
+        ? yetkiEksikMetni(komut)
+        : '❌ Bu komutu burada kullanamazsın. Sunucu yöneticileri komutu sana ya da bu kanala kapatmış olabilir (Sunucu Ayarları → Entegrasyonlar).';
+    return interaction.reply({ content, flags: MessageFlags.Ephemeral }).catch(() => {});
   }
   try {
     await komut.execute(komutEtkilesimi(interaction, komut.data.name, secenekCozucu(hedef, degerler)));
   } catch (hata) {
     console.error(`/${komut.data.name} hatası (panel):`, hataMetni(hata));
-    const cevap = { content: 'Komut çalışırken bir hata oluştu.', flags: MessageFlags.Ephemeral };
-    if (interaction.replied || interaction.deferred) await interaction.followUp(cevap).catch(() => {});
-    else await interaction.reply(cevap).catch(() => {});
+    await hataCevapla(interaction, { duzenle: true });
   }
 }
 
-module.exports = { FORM_SINIRI, calistirilabilir, hedefBul, alanlariHazirla, formKur, formuOku, secenekCozucu, komutEtkilesimi, calistir };
+module.exports = { FORM_SINIRI, izinleriYukle, calistirilabilir, hedefBul, alanlariHazirla, formKur, formuOku, secenekCozucu, komutEtkilesimi, calistir };

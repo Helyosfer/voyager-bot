@@ -1,5 +1,31 @@
 // Komutları Discord'a tanıtır. Yeni komut eklediğinde ya da bir komutun
 // adını/seçeneklerini değiştirdiğinde bir kez çalıştır: npm run komutlar
+
+// Komutların Türkçe arayüzde görünen adları: Discord'u Türkçe kullanan üye "/yardım" ya da "/çekiliş"
+// yazınca da komutu bulur. Komutun asıl adı (kodda ve yardım metinlerinde geçen) değişmez. Yalnızca
+// Türkçe yazımı asıl adından farklı olanlar burada; adlar Discord kuralı gereği küçük harf, en fazla 32 karakter.
+const TR_ADLAR = {
+  yardim: 'yardım',
+  uyari: 'uyarı',
+  cekilis: 'çekiliş',
+  hatirlat: 'hatırlat',
+  ozetle: 'özetle',
+  rolmenu: 'rolmenü',
+  yayin: 'yayın',
+};
+
+// Komutlar yalnızca botun eklendiği sunucularda kullanılabilir (integration_types 0 = sunucuya
+// kurulum). Belirtilmezse, uygulamada "User Install" açıkken botu kendi hesabına kuran herkes
+// komutları botun bulunmadığı sunucularda da çalıştırabilir; komutlar buna göre yazılmadı.
+function kayit(k) {
+  const veri = k.data.toJSON();
+  const tr = TR_ADLAR[veri.name];
+  return { ...veri, ...(tr && { name_localizations: { ...veri.name_localizations, tr } }), integration_types: [0] };
+}
+module.exports = { TR_ADLAR, kayit };
+// Başka bir dosya yalnızca kayit'ı kullanmak için yüklediyse (testler) Discord'a bir şey gönderilmez
+if (require.main !== module) return;
+
 require('dotenv').config({ quiet: true });
 const fs = require('node:fs');
 const path = require('node:path');
@@ -19,10 +45,6 @@ const hepsi = fs
   // Gereken bağlantısı kurulmamış komutlar (ör. /instagram) yüklenmez
   .filter((k) => k.etkin?.() !== false);
 // Bot sahibine özel komutlar (ör. /sunucular) yalnızca GUILD_IDS'teki sunuculara yüklenir
-// Komutlar yalnızca botun eklendiği sunucularda kullanılabilir (integration_types 0 = sunucuya
-// kurulum). Belirtilmezse, uygulamada "User Install" açıkken botu kendi hesabına kuran herkes
-// komutları botun bulunmadığı sunucularda da çalıştırabilir; komutlar buna göre yazılmadı.
-const kayit = (k) => ({ ...k.data.toJSON(), integration_types: [0] });
 const genel = hepsi.filter((k) => !k.sahipKomutu).map(kayit);
 const sahibeOzel = hepsi.filter((k) => k.sahipKomutu).map(kayit);
 

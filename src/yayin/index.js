@@ -24,6 +24,7 @@ const SUNUCU_BASI_SINIR = 50;
 // Bütün sunucuların bir platformda takip ettiği farklı yayıncı sayısı
 const PLATFORM_BASI_SINIR = 9000;
 const ESITLEME_ARALIGI = 6 * 60 * 60_000;
+const GOVDE_SINIRI = 1_000_000; // Webhook gövdesi bundan büyük olamaz
 
 let client = null;
 
@@ -174,7 +175,9 @@ async function bildir(platform, id, bilgi) {
 }
 
 function webhookSunucusu() {
-  const sunucu = http.createServer((istek, yanit) => {
+  // Node'un varsayılan süreleri (istek için 5 dakika) çok gevşek: isteğini damla damla gönderen
+  // bağlantılar birikmesin. İsteğin tamamı 15 saniyede, başlıkları 10 saniyede gelmiş olmalı.
+  const sunucu = http.createServer({ requestTimeout: 15_000, headersTimeout: 10_000, keepAliveTimeout: 5_000 }, (istek, yanit) => {
     let yol;
     try {
       yol = new URL(istek.url, 'http://yerel').pathname.replace(/\/+$/, '');
@@ -191,11 +194,16 @@ function webhookSunucusu() {
       return;
     }
 
+    // Büyük olduğunu baştan söyleyen gövde hiç okunmadan reddedilir
+    if (Number(istek.headers['content-length']) > GOVDE_SINIRI) {
+      yanit.writeHead(413, { Connection: 'close' }).end(() => istek.destroy());
+      return;
+    }
     const parcalar = [];
     let boyut = 0;
     istek.on('data', (parca) => {
       boyut += parca.length;
-      if (boyut > 1_000_000) istek.destroy();
+      if (boyut > GOVDE_SINIRI) istek.destroy();
       else parcalar.push(parca);
     });
     istek.on('end', async () => {
@@ -209,6 +217,8 @@ function webhookSunucusu() {
     });
   });
   sunucu.on('error', (hata) => console.error('Webhook sunucusu hatası:', hata.message));
+  // Yalnızca yerel web sunucusu (Caddy) bağlanır; o da bağlantıları yeniden kullanır. Fazlası reddedilir.
+  sunucu.maxConnections = 256;
   // Yalnızca bu makineden erişilir; dışarıya web sunucusu (Caddy) üzerinden açılır
   sunucu.listen(PORT, '127.0.0.1', () => console.log(`Web sunucusu 127.0.0.1:${PORT} üzerinde (tanıtım sayfası ve yayın webhook'ları)`));
   return sunucu;

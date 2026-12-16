@@ -2,7 +2,7 @@
 // da bırakır. Ayrıca bir kayıt tutulmaz: hangi rollerin menüde olduğu mesajın düğmelerinden okunur.
 // Düğme kimliği: "rm:<mod>:<rolId>"; mod "c" (çoklu seçim) ya da "t" (tek seçim: diğer roller bırakılır)
 const { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, MessageFlags } = require('discord.js');
-const { yonetimRolu, beklemeSayaci } = require('./yardimci');
+const { yonetimRolu, beklemeSayaci, hataMetni } = require('./yardimci');
 
 const ROL_SINIRI = 10;
 const SIRA_BASI = 5; // Discord: bir satırda en fazla 5 düğme
@@ -48,6 +48,8 @@ async function etkilesim(interaction) {
   tiklama.isaretle(anahtar);
 
   const { guild, member } = interaction;
+  // Kimlik düğmeden (istemciden) gelir: yalnızca bu mesajın düğmelerinde gerçekten bulunan bir rol işlenir
+  if (!menuRolleri(interaction.message).includes(rolId)) return cevapla('❌ Bu rol bu menüde yok.');
   const rol = guild.roles.cache.get(rolId);
   if (!rol) return cevapla('❌ Bu rol artık yok. Yetkililere menüyü yenilemelerini söyle.');
   // Menü kurulduktan sonra role yönetim yetkisi eklenmiş ya da rol botun üstüne taşınmış olabilir
@@ -55,16 +57,22 @@ async function etkilesim(interaction) {
     return cevapla('❌ Bu rol şu an menüden verilemiyor. Yetkililere haber ver.');
   }
 
-  if (member.roles.cache.has(rol.id)) {
-    await member.roles.remove(rol, 'Rol menüsü');
-    return cevapla(`➖ ${rol} rolünü bıraktın.`);
+  const vardi = member.roles.cache.has(rol.id);
+  try {
+    if (vardi) await member.roles.remove(rol, 'Rol menüsü');
+    else {
+      if (mod === 't') {
+        const birakilacak = menuRolleri(interaction.message).filter((id) => id !== rol.id && member.roles.cache.has(id));
+        if (birakilacak.length) await member.roles.remove(birakilacak, 'Rol menüsü (tek seçim)');
+      }
+      await member.roles.add(rol, 'Rol menüsü');
+    }
+  } catch (hata) {
+    // Çoğunlukla botun Rolleri Yönet izni alınmıştır ya da rol sırası değişmiştir
+    console.error(`Rol menüsü: rol değiştirilemedi (${guild.id}):`, hataMetni(hata));
+    return cevapla("❌ Rolünü değiştiremedim. Bir yöneticiye Voyager'ın **Rolleri Yönet** iznini ve rol sırasını kontrol etmesini söyle.");
   }
-  if (mod === 't') {
-    const birakilacak = menuRolleri(interaction.message).filter((id) => id !== rol.id && member.roles.cache.has(id));
-    if (birakilacak.length) await member.roles.remove(birakilacak, 'Rol menüsü (tek seçim)');
-  }
-  await member.roles.add(rol, 'Rol menüsü');
-  return cevapla(`➕ ${rol} rolünü aldın.`);
+  return cevapla(vardi ? `➖ ${rol} rolünü bıraktın.` : `➕ ${rol} rolünü aldın.`);
 }
 
 module.exports = { ROL_SINIRI, mesajHazirla, menuRolleri, etkilesim };

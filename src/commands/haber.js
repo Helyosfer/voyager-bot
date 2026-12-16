@@ -21,7 +21,7 @@ function kart(sunucuId) {
       [
         `**Kanal:** ${ayar.haberKanali ? `<#${ayar.haberKanali}>` : 'ayarlanmadı (bildirimler kapalı)'}`,
         `**Etiketlenecek rol:** ${ayar.haberRol ? `<@&${ayar.haberRol}>` : 'yok'}`,
-        'Kendi rolü olan kaynak (→ ile gösterilir) genel rol yerine onu etiketler. Böylece her konunun ayrı rolü olabilir: üyeler yalnızca ilgilendikleri haberlerde etiketlenir.',
+        'Kendi rolü olan kaynak (→ ile gösterilir) genel rol yerine onu etiketler. Böylece her konunun ayrı rolü olabilir: üyeler yalnızca ilgilendikleri haberlerde etiketlenir. Kaynağa rol vermek için: `/haber rol`.',
       ].join('\n'),
     )
     .addFields({
@@ -32,16 +32,17 @@ function kart(sunucuId) {
           .join('\n')
           .slice(0, 1000) || 'Henüz kaynak eklenmemiş. `/haber ekle` ile ekle.',
     })
-    .setFooter({ text: `Kaynaklar ${haber.KONTROL_ARALIGI / 60_000} dakikada bir kontrol edilir · Değiştirmek için: /haber ayar` });
+    .setFooter({ text: `Kaynaklar ${haber.KONTROL_ARALIGI / 60_000} dakikada bir kontrol edilir · Değiştirmek için: /haber ayar · /haber rol · ${ortak.KALDIRMA_IPUCU}` });
 }
 
-// Tek bir kaynağın rolü: /haber ayar kaynak:<kaynak> rol:<rol> ya da kaldir:rol
+// Tek bir kaynağın rolü: /haber rol kaynak:<kaynak> rol:<rol> ya da kaldir:rol. Komutlar Discord'a yeniden
+// yüklenene kadar eski biçim (/haber ayar kaynak:) de buraya gelir.
 function kaynakRolu(interaction, kaynak) {
   const rol = interaction.options.getRole('rol');
   const kaldir = interaction.options.getString('kaldir');
-  if (interaction.options.getChannel('kanal') || kaldir === 'kanal') return { hata: 'Kaynak seçtiğinde yalnızca o kaynağın rolü değiştirilebilir. Kanal için `kaynak` seçeneğini boş bırak.' };
+  if (interaction.options.getChannel('kanal') || kaldir === 'kanal') return { hata: 'Kaynak seçtiğinde yalnızca o kaynağın rolü değiştirilebilir. Kanal için `/haber ayar` kullan.' };
   if (rol && kaldir === 'rol') return { hata: 'Aynı anda hem rol seçip hem rolü kaldıramazsın.' };
-  if (!rol && kaldir !== 'rol') return { hata: 'Kaynağa ne yapılacağını seç: `rol` ile bir rol ver ya da `kaldir:Rol etiketlemesini kaldır` ile genel role döndür.' };
+  if (!rol && kaldir !== 'rol') return { hata: 'Kaynağa ne yapılacağını seç: `rol` ile bir rol ver ya da `kaldir:Kendi rolünü kaldır` ile genel role döndür.' };
   const durum = rol ? ortak.rolDenetle(interaction, rol) : {};
   if (durum.engel) return { hata: durum.engel };
   const kayit = haber.rolAyarla(interaction.guildId, kaynak, rol?.id ?? null);
@@ -60,9 +61,16 @@ module.exports = {
         .setName('ayar')
         .setDescription('Ayarları ve kaynakları gösterir; seçenek verirsen yalnızca onları değiştirir')
         .addChannelOption(ortak.kanalSecenegi('Haberlerin gönderileceği kanal'))
-        .addRoleOption(ortak.rolSecenegi('Yeni haberde etiketlenecek rol (kaynak seçersen yalnızca o kaynağın rolü)'))
-        .addStringOption(kaynakSecenegi('Rolü değiştirilecek kaynak (boş: bütün kaynakların genel rolü)', false))
+        .addRoleOption(ortak.rolSecenegi('Yeni haberde etiketlenecek genel rol (tek kaynak için: /haber rol)'))
         .addStringOption(ortak.kaldirSecenegi),
+    )
+    .addSubcommand((s) =>
+      s
+        .setName('rol')
+        .setDescription('Bir kaynağa genel rol yerine kendi rolünü verir ya da kaldırır')
+        .addStringOption(kaynakSecenegi('Rolü değiştirilecek kaynak: adı ya da listedeki sıra numarası', true))
+        .addRoleOption((o) => o.setName('rol').setDescription('Bu kaynağın haberlerinde etiketlenecek rol, ör. @Oyun Haberleri'))
+        .addStringOption(ortak.ogeKaldirSecenegi),
     )
     .addSubcommand((s) =>
       s
@@ -95,7 +103,7 @@ module.exports = {
     const sunucuId = interaction.guildId;
     const cevapla = (content) => interaction.reply({ content, flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
 
-    if (alt === 'ayar') {
+    if (alt === 'ayar' || alt === 'rol') {
       const kaynak = interaction.options.getString('kaynak');
       const { hata, satirlar } = kaynak ? kaynakRolu(interaction, kaynak) : ortak.kanalVeRol(interaction, ANAHTARLAR, 'Haber bildirimleri');
       if (hata) return cevapla(`❌ ${hata}`);

@@ -6,6 +6,7 @@ const {
   MessageFlags,
   escapeMarkdown,
 } = require('discord.js');
+const { onayIste } = require('../onay');
 
 async function sahipMi(interaction) {
   const uygulama = await interaction.client.application.fetch();
@@ -45,8 +46,15 @@ module.exports = {
       const sunucu = sunucular.get(id);
       if (!sunucu) return cevapla('❌ Bot bu ID ile bir sunucuda değil. `/sunucular liste` ile kontrol et.');
       if (id === interaction.guildId) return cevapla('❌ Bu, şu an içinde bulunduğun sunucu. Buradan çıkarmak için botu sunucudan at.');
+      // Geri alınamaz: bot oraya ancak o sunucudaki bir yönetici yeniden eklerse dönebilir
+      const ad = escapeMarkdown(sunucu.name);
+      const secim = await onayIste(interaction, {
+        metin: `⚠️ Bot **${ad}** sunucusundan (${sunucu.memberCount} üye) çıkarılacak. Geri dönmesi için oradaki bir yöneticinin botu yeniden eklemesi gerekir. Emin misin?`,
+        evet: 'Evet, çıkar',
+      });
+      if (!secim) return;
       await sunucu.leave();
-      return cevapla(`✅ Bot **${escapeMarkdown(sunucu.name)}** sunucusundan çıkarıldı.`);
+      return secim.update({ content: `✅ Bot **${ad}** sunucusundan çıkarıldı.`, components: [] });
     }
 
     // Liste: en eski eklenen sunucu en üstte

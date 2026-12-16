@@ -17,7 +17,7 @@ const {
   escapeMarkdown,
 } = require('discord.js');
 const { ayarlariGetir, ayarKaydet } = require('./depo');
-const { beklemeSayaci, neZaman } = require('./yardimci');
+const { beklemeSayaci, neZaman, yonetimRolu, hataMetni } = require('./yardimci');
 const { icerikOkunabilir } = require('./koruma');
 const { SABLONLAR, POLITIKALAR, ERISIMLER, DESTEK, GOR, YAZ, BOT, rolleri } = require('./sablonlar');
 
@@ -31,6 +31,25 @@ const turu = (kanal) => (kanal.ses ? ChannelType.GuildVoice : ChannelType.GuildT
 const KURULUM_SEBEBI = 'Voyager /sunucukur';
 // Kurulumu ya da silmesi süren sunucular: ikisi aynı anda çalışırsa öğeler iki kez oluşur ya da yarım kalır
 const islemde = new Set();
+
+// Discord'un hata metni kullanıcıya gösterilmez (iç ayrıntı taşıyabilir); bilinen kodlar kısa bir
+// sebebe çevrilir, ayrıntı kayda yazılır.
+const SEBEPLER = {
+  50013: 'iznim yetmedi (rol sıram ya da izinlerim eksik)',
+  50001: 'erişimim yok',
+  30005: 'sunucu rol sınırına (250) ulaştı',
+  30013: 'sunucu kanal sınırına (500) ulaştı',
+  50074: 'topluluk sunucusunun zorunlu kanalı',
+  10003: 'kanal artık yok',
+  10011: 'rol artık yok',
+};
+const kisaSebep = (hata) => SEBEPLER[hata?.code] ?? 'Discord isteği reddetti';
+
+// Bu rol şu an bot eliyle üyelere verilebilir mi? Kurulumdan sonra role yönetim yetkisi eklenmiş, rol
+// botun üstüne taşınmış ya da kurulum aynı adı taşıyan yetkili bir rolü benimsemiş olabilir.
+// Üyelik onayı ve ilgi rolleri her seferinde bununla denetlenir (SECURITY_PROTOCOL §2.4).
+const verilebilir = (guild, rol) =>
+  Boolean(rol) && !rol.managed && rol.id !== guild.id && !yonetimRolu(rol) && rol.position < guild.members.me.roles.highest.position;
 
 // Kurulumun oluşturduğu rol ve kanalların kimlikleri "kurulanlar" ayarında birikir. Sunucuda önceden
 // var olup kurulumun yalnızca kullandığı öğeler buraya girmez; /sunucusil yalnızca bunları siler.
@@ -58,6 +77,19 @@ function planla(guild, sablonAdi = 'topluluk') {
     say(mevcut);
     plan.roller.push({ ...rol, mevcut });
   }
+
+  // Aynı adı taşıdığı için benimsenecek mevcut rollerden, botun üyelere kendisinin vereceği olanlar
+  // (üyelik onayı ve ilgi rolleri). Yönetim yetkisi taşıyanı ya da botun üstündekini bot vermez; önizleme uyarır.
+  const ben = guild.members.me;
+  const dagitilan = plan.roller.filter((r) => r.mevcut && (r.ilgi || r.k === 'uye'));
+  plan.yetkiliRoller = dagitilan.filter((r) => r.mevcut.managed || yonetimRolu(r.mevcut)).map((r) => r.ad);
+  plan.ustRoller = dagitilan.filter((r) => r.mevcut.position >= ben.roles.highest.position).map((r) => r.ad);
+  // Yeni yetkili rolleri (üye atma, yasaklama yetkili) rol listesinin en altında oluşur. Onların üstünde
+  // kalan ve Rolleri Yönet yetkisi taşıyan her rol, yeni yetkili rollerini kendine ya da başkasına verebilir.
+  plan.yeniYetkililer = plan.roller.filter((r) => !r.mevcut && r.izinler?.length).map((r) => r.ad);
+  plan.ustYetkililer = plan.yeniYetkililer.length
+    ? roller.filter((r) => r.id !== guild.id && r.id !== ben.roles.botRole?.id && r.permissions.has(P.ManageRoles)).map((r) => r.name)
+    : [];
   for (const kategori of sablon.kategoriler) {
     const mevcut = kanallar.find((k) => k.type === ChannelType.GuildCategory && k.name === kategori.ad) ?? null;
     say(mevcut);
@@ -84,7 +116,13 @@ async function kur(guild, plan, yapan, ilerleme = async () => {}) {
   const sablon = SABLONLAR[plan.sablon];
   const sebep = `${KURULUM_SEBEBI} (${yapan})`;
   const ben = guild.members.me;
-  const sonuc = { olusturulan: 0, baglanan: [], acilan: [], uyarilar: [], hata: null };
+  const sonuc = { olusturulan: 0, baglanan: [], acilan: [], uyarilar: [], hata: null, yeniYetkililer: plan.yeniYetkililer ?? [], ustYetkililer: plan.ustYetkililer ?? [] };
+  if (plan.yetkiliRoller?.length) {
+    sonuc.uyarilar.push(`Şu mevcut roller yönetim yetkisi taşıyor: **${plan.yetkiliRoller.join(', ')}**. Yetkileri kaldırılana kadar bu rolleri üyelere vermem.`);
+  }
+  if (plan.ustRoller?.length) {
+    sonuc.uyarilar.push(`Şu mevcut roller benim rolümün üstünde: **${plan.ustRoller.join(', ')}**. Verebilmem için Voyager rolünü rol listesinde üstlerine taşı.`);
+  }
   const roller = {};
   const yeni = { roller: [], kanallar: [] }; // Bu kurulumda oluşturulanlar
   const kaydet = (liste, oge) => (liste.push(oge.id), oge);
@@ -209,7 +247,8 @@ async function kur(guild, plan, yapan, ilerleme = async () => {}) {
       if (kanallar[anahtar]?.yeni) await kanallar[anahtar].kanal.send(hazirla(kanallar, sablon)).catch(() => {});
     }
   } catch (hata) {
-    sonuc.hata = hata.message;
+    sonuc.hata = kisaSebep(hata);
+    console.error(`/sunucukur yarıda kaldı (${guild.id}):`, hataMetni(hata));
   } finally {
     // Kurulum yarıda kalsa da oluşturulanlar kaydedilir: /sunucusil onları da bulabilsin
     kurulanlariEkle(guild.id, yeni);
@@ -233,7 +272,9 @@ async function denetimKaydindan(guild, tur) {
 
 // /sunucusil'in sileceği, kurulumun oluşturduğu ve hâlâ duran öğeler. Sunucunun kendi kanal ve rolleri
 // (kurulum adlarıyla eşleşip yalnızca kullanılanlar dahil) girmez.
-async function silmePlani(guild) {
+// yapan: komutu kullanan üye. Sunucu sahibi değilse kendi en yüksek rolüyle aynı ya da daha yukarıdaki
+// rolleri sildiremez (elle de silemezdi; ör. sahibin yukarı taşıyıp baş yöneticilere verdiği rol).
+async function silmePlani(guild, yapan = null) {
   const ayar = ayarlariGetir(guild.id);
   const kanalIdleri = new Set(ayar.kurulanlar?.kanallar ?? []);
   const rolIdleri = new Set(ayar.kurulanlar?.roller ?? []);
@@ -254,28 +295,58 @@ async function silmePlani(guild) {
   const kanallar = [...kanalIdleri].map((id) => guild.channels.cache.get(id)).filter(Boolean);
   const roller = [...rolIdleri].map((id) => guild.roles.cache.get(id)).filter((r) => r && r.id !== guild.id);
   // Bot yalnızca kendi rolünün altındaki, bir uygulamaya ait olmayan rolleri silebilir
-  const silinebilir = (r) => !r.managed && r.position < ben.roles.highest.position;
+  const botSilebilir = (r) => !r.managed && r.position < ben.roles.highest.position;
+  const yapanSilebilir = (r) => !yapan || yapan.id === guild.ownerId || r.position < yapan.roles.highest.position;
+  const silinebilir = (r) => botSilebilir(r) && yapanSilebilir(r);
   const plan = {
     kategoriler: kanallar.filter((k) => k.type === ChannelType.GuildCategory),
     kanallar: kanallar.filter((k) => k.type !== ChannelType.GuildCategory),
     roller: roller.filter(silinebilir),
+    // Silinmeyecek roller; yetkisiz: bunlardan, botun silebildiği ama komutu kullananın sildiremeyeceği olanlar
     dokunulamayan: roller.filter((r) => !silinebilir(r)),
+    yetkisiz: roller.filter((r) => botSilebilir(r) && !yapanSilebilir(r)),
     denetimOkunamadi,
   };
   plan.toplam = plan.kategoriler.length + plan.kanallar.length + plan.roller.length;
   return plan;
 }
 
+const planKimlikleri = (plan) => new Set([...plan.kategoriler, ...plan.kanallar, ...plan.roller].map((o) => o.id));
+
+// Onay beklenirken sunucu değişmiş olabilir; plan silmeden hemen önce yeniden çıkarılır. Ama kullanıcı
+// yalnızca önizlemede gördüklerini onayladı: yeni plandan yalnızca onlar (gorulen: kimlikler) silinir.
+// Önizlemede olmayanlar (bekleyen) kayıtta kalır; komut yeniden çalıştırılınca listelenir.
+function onizlenenler(plan, gorulen) {
+  const gordu = (o) => gorulen.has(o.id);
+  const kimlik = (o) => o.id;
+  const sonuc = {
+    ...plan,
+    kategoriler: plan.kategoriler.filter(gordu),
+    kanallar: plan.kanallar.filter(gordu),
+    roller: plan.roller.filter(gordu),
+    bekleyen: {
+      roller: plan.roller.filter((o) => !gordu(o)).map(kimlik),
+      kanallar: [...plan.kategoriler, ...plan.kanallar].filter((o) => !gordu(o)).map(kimlik),
+    },
+  };
+  sonuc.toplam = sonuc.kategoriler.length + sonuc.kanallar.length + sonuc.roller.length;
+  return sonuc;
+}
+
 // Planı uygular: önce kanallar, sonra kategoriler, sonra roller. sonaBirak: komutun yazıldığı kanal;
 // silinirse cevap güncellenemez, o yüzden en son silinir. Silinen öğelere bağlı bot ayarları temizlenir.
 async function sil(guild, plan, yapan, { ilerleme = async () => {}, sonaBirak = null } = {}) {
   const sebep = `Voyager /sunucusil (${yapan})`;
-  const sonuc = { silinen: 0, hatalar: [], temizlenen: [] };
+  const bekleyen = plan.bekleyen ?? { roller: [], kanallar: [] };
+  const sonuc = { silinen: 0, hatalar: [], temizlenen: [], atlanan: bekleyen.roller.length + bekleyen.kanallar.length };
   const silinenler = new Set();
-  const kalanlar = { roller: plan.dokunulamayan.map((r) => r.id), kanallar: [] };
+  const kalanlar = { roller: [...plan.dokunulamayan.map((r) => r.id), ...bekleyen.roller], kanallar: [...bekleyen.kanallar] };
   const sonda = plan.kanallar.filter((k) => k.id === sonaBirak);
   const sira = [...plan.kanallar.filter((k) => k.id !== sonaBirak), ...plan.kategoriler, ...plan.roller, ...sonda];
 
+  // Komut işareti onayın hemen ardından kendisi koyar; burada yalnızca konmamışsa konur ve
+  // yalnızca koyan kaldırır. Yoksa süren başka bir işlemin işareti buradan silinebilirdi.
+  const isaretBende = !islemde.has(guild.id);
   islemde.add(guild.id);
   try {
     for (const [i, oge] of sira.entries()) {
@@ -291,7 +362,8 @@ async function sil(guild, plan, yapan, { ilerleme = async () => {}, sonaBirak = 
         sonuc.silinen++;
         silinenler.add(oge.id);
       } catch (hata) {
-        sonuc.hatalar.push(`${ad}: ${hata.message}`);
+        sonuc.hatalar.push(`${ad}: ${kisaSebep(hata)}`);
+        console.error(`/sunucusil: ${oge.id} silinemedi (${guild.id}):`, hataMetni(hata));
         (rol ? kalanlar.roller : kalanlar.kanallar).push(oge.id);
       }
       if ((i + 1) % 10 === 0 && i + 1 < sira.length) await ilerleme(`⏳ Siliniyor… ${i + 1}/${sira.length}`).catch(() => {});
@@ -309,7 +381,7 @@ async function sil(guild, plan, yapan, { ilerleme = async () => {}, sonaBirak = 
     // Silinemeyenler kayıtta kalır; komut yeniden çalıştırılınca yine bulunur.
     ayarKaydet(guild.id, 'topluluk', undefined);
     ayarKaydet(guild.id, 'kurulanlar', kalanlar.roller.length || kalanlar.kanallar.length ? kalanlar : undefined);
-    islemde.delete(guild.id);
+    if (isaretBende) islemde.delete(guild.id);
   }
   return sonuc;
 }
@@ -376,34 +448,17 @@ const MESAJLAR = {
     embeds: [kart('✅ Üyeliğini etkinleştir', 'Kuralları okuyup kabul ettikten sonra aşağıdaki düğmeye bas. **Üye** rolünü alırsın ve topluluk kanalları açılır.')],
     components: [new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('tp:onay').setLabel('Kuralları okudum, üye ol').setEmoji('✅').setStyle(ButtonStyle.Success))],
   }),
-  rol: (k, sablon) => {
-    const secenekler = ilgiRolleri(sablon);
-    return {
-      embeds: [
-        kart(
-          '🎭 Roller',
-          'Aşağıdaki menüden ilgi alanlarını ve bildirim rollerini seç. Bildirim rolü aldığın konuda (ör. oyun fırsatları, yayınlar, haberler) bir bildirim gelince etiketlenirsin; almadığın konularda rahatsız edilmezsin. Birden fazla seçebilir, istediğin zaman değiştirebilirsin; seçmediklerin kaldırılır.',
-        ),
-      ],
-      components: [
-        new ActionRowBuilder().addComponents(
-          new StringSelectMenuBuilder()
-            .setCustomId('tp:rol')
-            .setPlaceholder('Rollerini seç')
-            .setMinValues(0)
-            .setMaxValues(secenekler.length)
-            .addOptions(
-              secenekler.map((r) => ({
-                label: r.ad.replace(/^\S+\s/, ''),
-                value: r.k,
-                description: r.ilgi,
-                emoji: r.ad.split(' ')[0],
-              })),
-            ),
-        ),
-      ],
-    };
-  },
+  // Menü herkesin gördüğü mesajda durmaz: ortak bir menü kişinin mevcut rollerini seçili gösteremez ve
+  // yalnızca yeni bir rol seçen üye ötekileri kaybederdi. Düğme, kişiye özel (gizli) menüyü açar.
+  rol: () => ({
+    embeds: [
+      kart(
+        '🎭 Roller',
+        'İlgi alanlarını ve bildirim rollerini seçmek için aşağıdaki düğmeye bas. Yalnızca senin gördüğün bir menü açılır; sahip olduğun roller seçili gelir. İşaretlediklerin eklenir, işaretini kaldırdıkların bırakılır; dokunmadıkların olduğu gibi kalır.\n\nBildirim rolü aldığın konuda (ör. oyun fırsatları, yayınlar, haberler) bir bildirim gelince etiketlenirsin; almadığın konularda rahatsız edilmezsin. İstediğin zaman değiştirebilirsin.',
+      ),
+    ],
+    components: [new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('tp:rollerim').setLabel('Rollerimi seç').setEmoji('🎭').setStyle(ButtonStyle.Primary))],
+  }),
   destek: () => ({
     embeds: [kart('🆘 Özel destek talebi', 'Düğmeye basıp konuyu kısaca yaz. Yalnızca senin ve destek ekibinin görebildiği bir oda açılır. İşin bitince odadaki **Talebi kapat** düğmesini kullan.')],
     components: [new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('tp:talep').setLabel('Destek talebi aç').setEmoji('🎫').setStyle(ButtonStyle.Primary))],
@@ -415,41 +470,154 @@ const MESAJLAR = {
 // ---------------------------------------------------------------------------
 const gizli = (interaction, content) => interaction.reply({ content, flags: MessageFlags.Ephemeral });
 
+// Aynı kişi düğmeye ya da menüye art arda basınca Discord'a gereksiz rol isteği gitmesin (rol menüsündeki gibi)
+const rolTiklamasi = beklemeSayaci(1500);
+const YAVAS = '⏳ Biraz yavaş; bir saniye sonra yeniden dene.';
+const ROL_HATASI = "❌ Rollerini güncelleyemedim. Bir yöneticiye Voyager'ın **Rolleri Yönet** iznini ve rol sırasını kontrol etmesini söyle.";
+function yavasla(interaction) {
+  const anahtar = `${interaction.guildId}:${interaction.user.id}`;
+  if (rolTiklamasi.bekle(anahtar)) return true;
+  rolTiklamasi.isaretle(anahtar);
+  return false;
+}
+
+// Üyenin rollerini olabildiğince tek istekle günceller: yalnızca ekleme ya da yalnızca çıkarma varsa o
+// çağrı, ikisi de varsa bütün listeyi bir kerede yazan roles.set.
+async function rolleriGuncelle(interaction, ekle, cikar, sebep) {
+  const { roles } = interaction.member;
+  if (ekle.length && cikar.length) {
+    const yeni = new Set([...roles.cache.keys(), ...ekle]);
+    for (const id of [...cikar, interaction.guildId]) yeni.delete(id);
+    await roles.set([...yeni], sebep);
+  } else if (ekle.length) await roles.add(ekle, sebep);
+  else if (cikar.length) await roles.remove(cikar, sebep);
+}
+
 async function uyeOl(interaction, t) {
   const { member, guild } = interaction;
   const uye = guild.roles.cache.get(t.roller.uye);
   if (!uye) return gizli(interaction, '❌ Üye rolü bulunamadı. Bir yöneticiye haber ver.');
   if (member.roles.cache.has(uye.id)) return gizli(interaction, 'Üye rolün zaten var. Hoş geldin!');
+  if (yavasla(interaction)) return gizli(interaction, YAVAS);
+  if (!verilebilir(guild, uye)) {
+    console.error(`Üyelik onayı: Üye rolü verilemiyor (${guild.id}): yönetim yetkisi taşıyor ya da botun üstünde`);
+    return gizli(interaction, '❌ Üye rolü şu an verilemiyor: yönetim yetkisi taşıyor ya da benim rolümün üstünde. Bir yöneticiye haber ver.');
+  }
   try {
-    await member.roles.add(uye, 'Üyelik onayı');
-    if (member.roles.cache.has(t.roller.yeni)) await member.roles.remove(t.roller.yeni, 'Üyelik onayı tamamlandı');
-  } catch {
+    await rolleriGuncelle(interaction, [uye.id], member.roles.cache.has(t.roller.yeni) ? [t.roller.yeni] : [], 'Üyelik onayı');
+  } catch (hata) {
+    console.error(`Üyelik onayı: rol verilemedi (${guild.id}):`, hataMetni(hata));
     return gizli(interaction, '❌ Rol veremedim. Bir yönetici Voyager rolünü rol listesinde yukarı taşımalı.');
   }
   return gizli(interaction, `✅ Üyeliğin etkinleştirildi! ${t.kanallar.rol ? `<#${t.kanallar.rol}> kanalından ilgi alanlarını seçebilirsin.` : ''}`);
 }
 
-async function rolSec(interaction, t) {
-  const { member } = interaction;
-  // Üyelik onayı olmayan şablonlarda (Üye rolü yok) herkes seçebilir
-  if (t.roller.uye && !member.roles.cache.has(t.roller.uye)) {
-    return gizli(interaction, `❌ Önce ${t.kanallar.onay ? `<#${t.kanallar.onay}>` : 'üyelik onayı'} kanalından üye ol.`);
-  }
+// --- İlgi ve bildirim rolleri ---
+// Üyelik onayı olan şablonlarda önce üye olmak gerekir (Üye rolü olmayan şablonlarda herkes seçebilir)
+function uyelikEngeli(interaction, t) {
+  if (!t.roller.uye || interaction.member.roles.cache.has(t.roller.uye)) return null;
+  return `❌ Önce ${t.kanallar.onay ? `<#${t.kanallar.onay}>` : 'üyelik onayı'} kanalından üye ol.`;
+}
+
+// Şablonun ilgi rollerinden şu an verilebilenler: [{ k, ad, ilgi, id }]
+const secilebilirler = (guild, t) =>
+  ilgiRolleri(kurulumSablonu(t))
+    .map((r) => ({ ...r, id: t.roller[r.k] }))
+    .filter((r) => r.id && verilebilir(guild, guild.roles.cache.get(r.id)));
+
+// Kişiye özel menü: sahipOlunan (rol kimlikleri) seçili gelir
+const kisiselMenu = (secenekler, sahipOlunan) =>
+  new ActionRowBuilder().addComponents(
+    new StringSelectMenuBuilder()
+      .setCustomId('tp:rol-sec')
+      .setPlaceholder('Rollerini seç')
+      .setMinValues(0)
+      .setMaxValues(secenekler.length)
+      .addOptions(
+        secenekler.map((r) => ({
+          label: r.ad.replace(/^\S+\s/, ''),
+          value: r.k,
+          description: r.ilgi,
+          emoji: r.ad.split(' ')[0],
+          default: sahipOlunan.has(r.id),
+        })),
+      ),
+  );
+const ROL_YOK = '❌ Şu an seçilebilecek bir rol yok. Yetkililere haber ver.';
+const adlar = (roller) => roller.map((r) => r.ad).join(', ');
+
+// "Rollerimi seç" düğmesi: kişinin rolleri seçili gelen, yalnızca kendisinin gördüğü menüyü açar
+async function rollerim(interaction, t) {
+  const { member, guild } = interaction;
+  const engel = uyelikEngeli(interaction, t);
+  if (engel) return gizli(interaction, engel);
+  const secenekler = secilebilirler(guild, t);
+  if (!secenekler.length) return gizli(interaction, ROL_YOK);
+  const sahip = new Set(secenekler.filter((r) => member.roles.cache.has(r.id)).map((r) => r.id));
+  return interaction.reply({
+    content: 'Sahip olduğun roller seçili. İstediklerini işaretle, bırakmak istediklerinin işaretini kaldır; menüyü kapatınca uygulanır.',
+    components: [kisiselMenu(secenekler, sahip)],
+    flags: MessageFlags.Ephemeral,
+  });
+}
+
+// Kişiye özel menünün seçimi: seçilenler eklenir, seçilmeyenler bırakılır
+async function rolSecKisisel(interaction, t) {
+  const { member, guild } = interaction;
+  const engel = uyelikEngeli(interaction, t);
+  if (engel) return gizli(interaction, engel);
+  if (yavasla(interaction)) return gizli(interaction, YAVAS);
+  const secenekler = secilebilirler(guild, t);
+  if (!secenekler.length) return gizli(interaction, ROL_YOK);
   const secilen = new Set(interaction.values);
-  const verilen = [];
+  const eklenen = secenekler.filter((r) => secilen.has(r.k) && !member.roles.cache.has(r.id));
+  const birakilan = secenekler.filter((r) => !secilen.has(r.k) && member.roles.cache.has(r.id));
   try {
-    for (const rol of ilgiRolleri(kurulumSablonu(t))) {
-      const id = t.roller[rol.k];
-      if (!id) continue;
-      if (secilen.has(rol.k)) {
-        if (!member.roles.cache.has(id)) await member.roles.add(id, 'İlgi rolü seçimi');
-        verilen.push(rol.ad);
-      } else if (member.roles.cache.has(id)) await member.roles.remove(id, 'İlgi rolü seçimi');
-    }
-  } catch {
-    return gizli(interaction, '❌ Rolleri güncelleyemedim. Bir yönetici Voyager rolünü rol listesinde yukarı taşımalı.');
+    await rolleriGuncelle(interaction, eklenen.map((r) => r.id), birakilan.map((r) => r.id), 'İlgi rolü seçimi');
+  } catch (hata) {
+    console.error(`İlgi rolleri güncellenemedi (${guild.id}):`, hataMetni(hata));
+    return gizli(interaction, ROL_HATASI);
   }
-  return gizli(interaction, verilen.length ? `✅ Rollerin güncellendi: ${verilen.join(', ')}` : '✅ Bütün ilgi rollerin kaldırıldı.');
+  const satirlar = [
+    eklenen.length || birakilan.length ? '✅ Rollerin güncellendi.' : 'Rollerinde bir değişiklik yok.',
+    eklenen.length ? `➕ Eklenen: ${adlar(eklenen)}` : null,
+    birakilan.length ? `➖ Bırakılan: ${adlar(birakilan)}` : null,
+  ];
+  // Menü yeni durumla yeniden çizilir (üyenin önbellekteki rolleri henüz güncellenmemiş olabilir)
+  const sahip = new Set(secenekler.filter((r) => secilen.has(r.k)).map((r) => r.id));
+  return interaction.update({ content: satirlar.filter(Boolean).join('\n'), components: [kisiselMenu(secenekler, sahip)] });
+}
+
+// Eski kurulumların rol kanalında duran, herkesin ortak kullandığı menü (yeni kurulumlar düğme koyar).
+// Ortak menü kişinin rollerini seçili gösteremediği için yalnızca ekler, hiçbir rolü kaldırmaz;
+// bırakmak isteyene cevapta kişiye özel menü sunulur.
+async function rolSec(interaction, t) {
+  const { member, guild } = interaction;
+  const engel = uyelikEngeli(interaction, t);
+  if (engel) return gizli(interaction, engel);
+  if (yavasla(interaction)) return gizli(interaction, YAVAS);
+  const secenekler = secilebilirler(guild, t);
+  const secilen = new Set(interaction.values);
+  const eklenen = secenekler.filter((r) => secilen.has(r.k) && !member.roles.cache.has(r.id));
+  const verilemeyen = ilgiRolleri(kurulumSablonu(t)).filter((r) => secilen.has(r.k) && !secenekler.some((s) => s.k === r.k));
+  try {
+    await rolleriGuncelle(interaction, eklenen.map((r) => r.id), [], 'İlgi rolü seçimi');
+  } catch (hata) {
+    console.error(`İlgi rolleri verilemedi (${guild.id}):`, hataMetni(hata));
+    return gizli(interaction, ROL_HATASI);
+  }
+  const eklendi = new Set(eklenen.map((r) => r.id));
+  const sahip = new Set(secenekler.filter((r) => eklendi.has(r.id) || member.roles.cache.has(r.id)).map((r) => r.id));
+  const satirlar = [
+    eklenen.length ? `✅ Eklendi: ${adlar(eklenen)}` : secilen.size ? 'Seçtiğin roller zaten sende.' : null,
+    verilemeyen.length ? `⚠️ Şu an verilemeyen roller: ${adlar(verilemeyen)}. Yetkililere haber ver.` : null,
+    secenekler.length ? 'Bu menü yalnızca rol ekler, hiçbir rolünü kaldırmaz. Bir rolü bırakmak için aşağıdaki sana özel menüde işaretini kaldır.' : null,
+  ];
+  return interaction.reply({
+    content: satirlar.filter(Boolean).join('\n') || ROL_YOK,
+    components: secenekler.length ? [kisiselMenu(secenekler, sahip)] : [],
+    flags: MessageFlags.Ephemeral,
+  });
 }
 
 // Konu "sahip=<kimlik>; konu=<üyenin yazdığı metin>" biçimindedir. Sahip yalnızca baştan
@@ -629,7 +797,7 @@ async function kayitYaz(guild, t, metin) {
   if (kanal?.isTextBased()) await kanal.send({ content: metin, allowedMentions: { parse: [] } }).catch(() => {});
 }
 
-const ISLEMLER = { 'tp:onay': uyeOl, 'tp:rol': rolSec, 'tp:talep': talepFormu, 'tp:talep-form': talepAc, 'tp:kapat': talepKapat };
+const ISLEMLER = { 'tp:onay': uyeOl, 'tp:rol': rolSec, 'tp:rollerim': rollerim, 'tp:rol-sec': rolSecKisisel, 'tp:talep': talepFormu, 'tp:talep-form': talepAc, 'tp:kapat': talepKapat };
 
 // index.js, customId'si "tp:" ile başlayan etkileşimleri buraya yönlendirir.
 async function etkilesim(interaction) {
@@ -640,4 +808,4 @@ async function etkilesim(interaction) {
   return islem(interaction, t);
 }
 
-module.exports = { SABLONLAR, planla, kur, silmePlani, sil, islemde, etkilesim, kisaAd, ilgiRolleri };
+module.exports = { SABLONLAR, planla, kur, silmePlani, planKimlikleri, onizlenenler, sil, islemde, etkilesim, kisaAd, ilgiRolleri };

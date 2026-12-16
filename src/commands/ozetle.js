@@ -2,6 +2,7 @@ const { SlashCommandBuilder, PermissionFlagsBits, InteractionContextType, Messag
 const { ayarlariGetir } = require('../depo');
 const { icerikOkunabilir } = require('../koruma');
 const yapayzeka = require('../yapayzeka');
+const { kullaniciYazabilirMi } = require('../yardimci');
 
 const MESAJ_SINIRI = 400; // karakter; tek mesajın dökümde kapladığı en fazla yer
 
@@ -27,16 +28,21 @@ module.exports = {
   async execute(interaction) {
     const cevapla = (content) => interaction.reply({ content, flags: MessageFlags.Ephemeral });
     const { channel: kanal } = interaction;
-    const paylas = interaction.options.getBoolean('paylas') ?? false;
+    // Bu kanala kendisi yazamayan kişi bot üzerinden de yazamaz: özeti yalnızca kendisi görür
+    const paylasIstendi = interaction.options.getBoolean('paylas') ?? false;
+    const paylas = paylasIstendi && kullaniciYazabilirMi(interaction, kanal);
 
     // Başkalarının mesajları Google'a gönderildiği için bu özelliği sunucu bilerek açmalı
     if (!ayarlariGetir(interaction.guildId).ozetAcik) {
       return cevapla('Özetleme bu sunucuda kapalı. Yöneticiler `/ayarla ozet` ile açabilir.');
     }
     if (!icerikOkunabilir(interaction.client)) {
-      return cevapla('❌ Özetleme mesajların metnini okuyabilmeli, ama botta "Message Content Intent" açık değil. Botun sahibi bunu açmalı.');
+      // Botun kurulumundaki eksik sunucu yöneticisinin düzeltebileceği bir şey değil: ayrıntı verilmez (KD-08)
+      return cevapla('❌ Bu özellik bu botta şu an kullanılamıyor.');
     }
     if (!kanal?.isTextBased()) return cevapla('❌ Bu kanal özetlenemez.');
+    // Yaş sınırlı kanalların içeriği dışarıya (Google'a) gönderilmez
+    if (kanal.nsfw || kanal.parent?.nsfw) return cevapla('❌ Yaş sınırlı kanallar özetlenemez.');
     // Kanalın geçmişini okuma izni olmayan biri, göremediği mesajların özetini bu yoldan alamasın
     const okuma = [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.ReadMessageHistory];
     if (!kanal.permissionsFor(interaction.member)?.has(okuma)) {
@@ -46,19 +52,29 @@ module.exports = {
       return cevapla('❌ Bu kanalın mesaj geçmişini okuyamıyorum. Bana Kanalı Gör ve Mesaj Geçmişini Oku izinlerini ver.');
     }
 
+    // Sınır ve kota mesajları kanala herkese açık düşmesin diye yanıt ertelenmeden önce denetlenir
+    const engel = yapayzeka.kullanimEngeli(interaction.guildId, interaction.user.id, !paylas);
+    if (engel) return cevapla(engel);
+
     // Modelin cevabı birkaç saniye sürer, Discord ise yanıtı 3 saniye içinde bekler: yanıt ertelenir
     await interaction.deferReply(paylas ? {} : { flags: MessageFlags.Ephemeral });
+    // Hatalar yalnızca komutu kullanana görünür: özet paylaşılacaksa herkese açık bekleme mesajı silinir
+    const hata = async (content) => {
+      if (!paylas) return interaction.editReply({ content, allowedMentions: { parse: [] } });
+      await interaction.deleteReply().catch(() => {});
+      return interaction.followUp({ content, flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
+    };
     const alinan = await kanal.messages.fetch({ limit: interaction.options.getInteger('adet') ?? 50 });
     const mesajlar = [...alinan.values()]
       .filter((m) => !m.author.bot && !m.system && (m.content.trim() || m.attachments.size))
       .reverse(); // Discord mesajları yeniden eskiye sıralı verir
-    if (mesajlar.length < 3) return interaction.editReply('Özetlenecek kadar mesaj yok.');
+    if (mesajlar.length < 3) return hata('Özetlenecek kadar mesaj yok.');
 
     const sonuc = await yapayzeka.ozetle(interaction.guildId, interaction.user.id, mesajlar.map(satir), { gizli: !paylas });
-    if (sonuc.hata) return interaction.editReply({ content: sonuc.hata, allowedMentions: { parse: [] } });
+    if (sonuc.hata) return hata(sonuc.hata);
 
     return interaction.editReply({
-      content: `📝 **${kanal} · son ${sonuc.adet} mesajın özeti**\n${sonuc.cevap}\n-# Yapay zekâ özetidir, yanlış olabilir · bugün kalan hakkın (/sor ile ortak): ${sonuc.kalan}`,
+      content: `📝 **${kanal} · son ${sonuc.adet} mesajın özeti**\n${sonuc.cevap}\n-# Yapay zekâ özetidir, yanlış olabilir · mesajlar özet için Google Gemini'ye gönderildi · bugün kalan hakkın (/sor ile ortak): ${sonuc.kalan}${paylasIstendi && !paylas ? '\n-# Bu kanala yazma iznin olmadığı için özeti yalnızca sen görüyorsun.' : ''}`,
       // Modelin yazdığı hiçbir şey kimseyi etiketleyemez; bağlantı önizlemesi de çıkmaz
       allowedMentions: { parse: [] },
       flags: MessageFlags.SuppressEmbeds,

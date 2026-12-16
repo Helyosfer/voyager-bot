@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { Client, Collection, Events, GatewayIntentBits, MessageFlags, Partials } = require('discord.js');
 const { ayarlariGetir } = require('./depo');
+const { hosgeldinMesaji } = require('./commands/ayarla');
 const hatirlatici = require('./hatirlatici');
 const firsatlar = require('./firsatlar');
 const gunluk = require('./gunluk');
@@ -12,6 +13,7 @@ const yayin = require('./yayin');
 const koruma = require('./koruma');
 const instagram = require('./instagram');
 const haber = require('./haber');
+const minecraft = require('./minecraft');
 const yapayzeka = require('./yapayzeka');
 const topluluk = require('./topluluk');
 const kilit = require('./kilit');
@@ -19,7 +21,7 @@ const rolmenu = require('./rolmenu');
 const cekilis = require('./cekilis');
 const seviye = require('./seviye');
 const sohbet = require('./sohbet');
-const { otoRolVer, komutYetkisiVar, hataMetni } = require('./yardimci');
+const { otoRolVer, komutYetkisiVar, hataMetni, hataCevapla, yetkiEksikMetni, karsilamaGonder, entegrasyonOnbelleginiSil, komutKimlikleri } = require('./yardimci');
 
 // Yakalanmamış bir hata botu kapatır; systemd birkaç saniyede yeniden başlatır. Bu davranış
 // değişmez, ama kapanmadan önce sebep kayda açıkça yazılır. Node'un kendi çıktısı hata
@@ -73,10 +75,12 @@ client.once(Events.ClientReady, (c) => {
   for (const sunucu of c.guilds.cache.values()) console.log(`  · ${sunucu.name} (${sunucu.id}) · ${sunucu.memberCount} üye`);
   hatirlatici.hepsiniYukle(client);
   cekilis.hepsiniYukle(client);
+  komutKimlikleri(client).catch(() => {}); // /yardim paneli ilk açılışta beklemesin (Entegrasyonlar kuralları için)
   firsatlar.baslat(client);
   yayin.baslat(client);
   instagram.baslat(client);
   haber.baslat(client);
+  minecraft.baslat(client);
   if (yapayzeka.hazir()) {
     const { ayar } = yapayzeka;
     const kapsam = yapayzeka.izinListesi().size ? `yalnızca ${yapayzeka.izinListesi().size} sunucuda (GEMINI_SUNUCULAR)` : 'her sunucuda';
@@ -87,12 +91,19 @@ client.once(Events.ClientReady, (c) => {
   console.log(`Mesaj içeriği günlüğü: ${mesajIcerigi.length ? 'açık' : 'kapalı'}`);
 });
 
-// Botun eklendiği ve çıkarıldığı sunucular kayıtlarda görünsün
-client.on(Events.GuildCreate, (sunucu) => console.log(`Sunucuya eklendi: ${sunucu.name} (${sunucu.id}) · ${sunucu.memberCount} üye`));
+// Botun eklendiği ve çıkarıldığı sunucular kayıtlarda görünsün. Yeni eklendiği sunucuya karşılama
+// kartı gönderir (açılışta zaten bulunduğu sunuculara değil; karsilamaGonder hata fırlatmaz).
+client.on(Events.GuildCreate, (sunucu) => {
+  console.log(`Sunucuya eklendi: ${sunucu.name} (${sunucu.id}) · ${sunucu.memberCount} üye`);
+  karsilamaGonder(sunucu);
+});
 client.on(Events.GuildDelete, (sunucu) => console.log(`Sunucudan çıkarıldı: ${sunucu.name} (${sunucu.id})`));
 
 // Bu dinleyici olmazsa bir bağlantı hatası botu çökertir
-client.on(Events.Error, (hata) => console.error('Discord bağlantı hatası:', hata));
+client.on(Events.Error, (hata) => console.error('Discord bağlantı hatası:', hataMetni(hata)));
+
+// Entegrasyonlar'da komut izinleri değişince saklanan kurallar atılır; panel yenisini hemen okur
+client.on(Events.ApplicationCommandPermissionsUpdate, (veri) => entegrasyonOnbelleginiSil(veri.guildId));
 
 // Kalıcı düğmelerin önekleri. /sunucukur akışları (üyelik onayı, ilgi rolleri, destek), rol menüleri, çekilişler
 const KALICI = new Map([
@@ -118,9 +129,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
       await isleyici(interaction);
     } catch (hata) {
       console.error(`${interaction.customId} hatası:`, hataMetni(hata));
-      const cevap = { content: 'İşlem sırasında bir hata oluştu.', flags: MessageFlags.Ephemeral };
-      if (interaction.replied || interaction.deferred) await interaction.followUp(cevap).catch(() => {});
-      else await interaction.reply(cevap).catch(() => {});
+      await hataCevapla(interaction);
     }
     return;
   }
@@ -136,7 +145,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
 
   // Geri alınması zor komutlarda (kesinYetki) gereken yetkiyi bot da denetler; ayrıntı yardimci.js'te
   if (komut.kesinYetki && !komutYetkisiVar(interaction, komut)) {
-    await interaction.reply({ content: '❌ Bu komutu kullanmak için gereken yetkin yok.', flags: MessageFlags.Ephemeral }).catch(() => {});
+    await interaction.reply({ content: yetkiEksikMetni(komut), flags: MessageFlags.Ephemeral }).catch(() => {});
     return;
   }
 
@@ -144,9 +153,8 @@ client.on(Events.InteractionCreate, async (interaction) => {
     await komut.execute(interaction);
   } catch (hata) {
     console.error(`/${interaction.commandName} hatası:`, hataMetni(hata));
-    const cevap = { content: 'Komut çalışırken bir hata oluştu.', flags: MessageFlags.Ephemeral };
-    if (interaction.replied || interaction.deferred) await interaction.followUp(cevap).catch(() => {});
-    else await interaction.reply(cevap).catch(() => {});
+    // Ertelenmiş cevap varsa "düşünüyor…" asılı kalmasın diye o mesaj hata metniyle değiştirilir
+    await hataCevapla(interaction, { duzenle: true });
   }
 });
 
@@ -160,13 +168,15 @@ sohbet.baslat(client);
 client.on(Events.GuildMemberAdd, async (uye) => {
   // Burada yakalanmayan bir hata (ör. ayar dosyası okunamazsa) botu bütün sunucularda kapatır
   try {
-    const { hosgeldinKanali, otoRol } = ayarlariGetir(uye.guild.id);
+    const ayarlar = ayarlariGetir(uye.guild.id);
+    const { hosgeldinKanali, otoRol } = ayarlar;
 
     if (otoRol) await otoRolVer(uye, otoRol);
     if (hosgeldinKanali) {
       const kanal = await uye.guild.channels.fetch(hosgeldinKanali).catch(() => null);
       if (kanal?.isTextBased()) {
-        await kanal.send(`👋 Hoş geldin ${uye}! Seninle birlikte **${uye.guild.memberCount}** kişiyiz.`).catch(() => {});
+        // Sunucunun kendi metni (/ayarla hosgeldin mesaj:) ya da varsayılan; yalnızca gelen üye etiketlenir
+        await kanal.send(hosgeldinMesaji(ayarlar, uye)).catch(() => {});
       }
     }
   } catch (hata) {

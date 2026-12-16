@@ -1,4 +1,4 @@
-const { EmbedBuilder, PermissionFlagsBits, escapeMarkdown } = require('discord.js');
+const { ApplicationCommandPermissionType, ChannelType, EmbedBuilder, MessageFlags, PermissionFlagsBits, PermissionsBitField, escapeMarkdown } = require('discord.js');
 const { gunlukGonder } = require('./gunluk');
 
 // Komutu kullanan kişi bu üyeye işlem yapabilir mi? Yapamazsa sebebini döndürür.
@@ -22,6 +22,15 @@ function mudahaleEngeli(interaction, uye) {
 function yazabilirMi(kanal, ekIzinler = []) {
   const izinler = kanal.permissionsFor(kanal.guild.members.me);
   return izinler?.has([PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, ...ekIzinler]) ?? false;
+}
+
+// Komutu kullanan kişi bu kanalı görüp oraya yazabiliyor mu? Bot üzerinden, kendi yazamadığı bir kanala
+// (ör. duyuru kanalı) mesaj attıramasın diye kullanılır (VGR-41, VGR-45).
+// Konularda (thread) Discord, Mesaj Gönder yerine Konularda Mesaj Gönder iznine bakar.
+function kullaniciYazabilirMi(interaction, kanal) {
+  const izinler = kanal?.permissionsFor?.(interaction.member);
+  const gonder = kanal?.isThread?.() ? PermissionFlagsBits.SendMessagesInThreads : PermissionFlagsBits.SendMessages;
+  return izinler?.has([PermissionFlagsBits.ViewChannel, gonder]) ?? false;
 }
 
 // Moderasyon işlemini log kanalına yazar (ayarlanmışsa).
@@ -110,6 +119,158 @@ function komutYetkisiVar(interaction, komut) {
   return !gereken || Boolean(interaction.memberPermissions?.has(BigInt(gereken)));
 }
 
+// Yetkilerin Discord'daki Türkçe adları (komutların istediği yetkiler ve botun gereken izinleri)
+const YETKI_ADLARI = {
+  Administrator: 'Yönetici',
+  ManageGuild: 'Sunucuyu Yönet',
+  ManageRoles: 'Rolleri Yönet',
+  ManageChannels: 'Kanalları Yönet',
+  ManageMessages: 'Mesajları Yönet',
+  BanMembers: 'Üyeleri Yasakla',
+  KickMembers: 'Üyeleri At',
+  ModerateMembers: 'Üyelere Zaman Aşımı Uygula',
+  ViewAuditLog: 'Denetim Kaydını Görüntüle',
+  ViewChannel: 'Kanalları Görüntüle',
+  SendMessages: 'Mesaj Gönder',
+  SendMessagesInThreads: 'Konularda Mesaj Gönder',
+  CreatePublicThreads: 'Herkese Açık Konular Oluştur',
+  CreatePrivateThreads: 'Özel Konular Oluştur',
+  EmbedLinks: 'Bağlantı Yerleştir',
+  AttachFiles: 'Dosya Ekle',
+  AddReactions: 'Tepki Ekle',
+  ReadMessageHistory: 'Mesaj Geçmişini Oku',
+  MentionEveryone: '@everyone, @here ve Tüm Rollerden Bahset',
+  Connect: 'Bağlan',
+  Speak: 'Konuş',
+  Stream: 'Video',
+  MoveMembers: 'Üyeleri Taşı',
+};
+// false: Yönetici yetkisi bütün yetkileri içeriyor sayılmasın, yalnızca istenen yazılsın
+const yetkiAdlari = (bitler) => new PermissionsBitField(BigInt(bitler)).toArray(false).map((ad) => YETKI_ADLARI[ad] ?? ad);
+
+// Yetkisi yetmeyen kişiye gösterilen cevap; hangi yetkinin gerektiğini adıyla söyler
+function yetkiEksikMetni(komut) {
+  const gereken = komut.data.toJSON().default_member_permissions;
+  return gereken ? `❌ Bu komut **${yetkiAdlari(gereken).join(', ')}** yetkisi ister.` : '❌ Bu komutu kullanmak için gereken yetkin yok.';
+}
+
+// --- Entegrasyonlar'daki komut kısıtlamaları (VGR-31, VGR-53) ---
+// Sunucu yöneticileri Sunucu Ayarları → Entegrasyonlar bölümünden bir komutu belirli rollere, kişilere
+// ya da kanallara kapatabilir. Discord bu kuralları yalnızca komut yazılınca uygular; komutu başka bir
+// yoldan (/yardim paneli, /sor cevabını yanıtlama) çalıştırırken aynı kuralları bot uygular.
+
+// Komut adı → Discord'daki komut kimliği. Alınamazsa boş döner ve bir dahaki sefere yeniden denenir.
+// Discord etkileşime 3 saniye içinde cevap bekler. Kural ve kimlik okumaları bundan uzun sürerse beklenmez:
+// o anki istek "okunamadı" sayılır (yönetici olmayanlara kapalı), okuma arka planda sürer ve sonucu saklanır.
+const OKUMA_BEKLEME = 1500;
+const enFazlaBekle = (soz) => Promise.race([soz, new Promise((coz) => setTimeout(coz, OKUMA_BEKLEME).unref?.())]);
+// Süren okuma ve son başarısız okumanın zamanı istemci başına tutulur: aynı anda gelen istekler tek okumayı
+// paylaşır, hata üst üste her tıklamada yeniden denenmez.
+const kimlikDurumu = new WeakMap(); // istemci → { okuma, hataZamani }
+async function komutKimlikleri(client) {
+  if (client.komutKimlikleri) return client.komutKimlikleri;
+  const durum = kimlikDurumu.get(client) ?? { okuma: null, hataZamani: 0 };
+  kimlikDurumu.set(client, durum);
+  if (!durum.okuma && Date.now() - durum.hataZamani > ENTEGRASYON_HATA_SURESI) {
+    durum.okuma = Promise.resolve()
+      .then(() => client.application.commands.fetch())
+      .then((yuklu) => {
+        client.komutKimlikleri = new Map(yuklu.map((k) => [k.name, k.id]));
+      })
+      .catch((hata) => {
+        durum.hataZamani = Date.now();
+        console.error('Komut kimlikleri okunamadı:', hataMetni(hata));
+      })
+      .finally(() => {
+        durum.okuma = null;
+      });
+  }
+  if (durum.okuma) await enFazlaBekle(durum.okuma);
+  return client.komutKimlikleri ?? new Map();
+}
+
+// Kurallar bu kişiye bu kanalda komutu yasaklıyor mu? Discord'un sırasıyla değerlendirilir:
+// komuta özel kural, uygulama geneli kuraldan önce gelir. Kanalda: o kanalın kuralı, yoksa "tüm
+// kanallar" kuralı. Kişide: kendi kuralı, yoksa rollerinin kuralları (biri izin veriyorsa izinli), yoksa
+// @everyone kuralı. Kanal ya da kişi tarafından biri yasaklıyorsa komut kapalıdır.
+// kurallar: komut kimliği (uygulama geneli için uygulama kimliği) → [{ id, type, permission }]
+// İzin veren kural komutun kendi yetkisini aşmaya yaramaz; o ayrıca denetlenir (bkz. komutYetkisiVar).
+function entegrasyonKuraliIzinli(kurallar, { komutId, uygulamaId, guildId, kanalId, kullaniciId, rolIdleri = [] }) {
+  const { Role, User, Channel } = ApplicationCommandPermissionType;
+  // "Tüm kanallar" kuralının kimliği: sunucu kimliği - 1
+  const tumKanallar = /^\d+$/.test(String(guildId)) ? String(BigInt(guildId) - 1n) : null;
+  const bul = (liste, tur, id) => (id == null ? undefined : liste.find((k) => k.type === tur && k.id === id));
+  const kanalKarari = (liste) => (bul(liste, Channel, kanalId) ?? bul(liste, Channel, tumKanallar))?.permission;
+  const kisiKarari = (liste) => {
+    const kisi = bul(liste, User, kullaniciId);
+    if (kisi) return kisi.permission;
+    const roller = liste.filter((k) => k.type === Role && k.id !== guildId && rolIdleri.includes(k.id));
+    if (roller.length) return roller.some((k) => k.permission);
+    return bul(liste, Role, guildId)?.permission;
+  };
+  const komutaOzel = kurallar.get(komutId) ?? [];
+  const genel = kurallar.get(uygulamaId) ?? [];
+  return [kanalKarari, kisiKarari].every((karar) => (karar(komutaOzel) ?? karar(genel)) !== false);
+}
+
+// Sunucu başına son okunan kurallar. Okunamadıysa kurallar null olur ve daha kısa süre saklanır.
+const ENTEGRASYON_SURESI = 60_000;
+const ENTEGRASYON_HATA_SURESI = 10_000;
+const entegrasyonOnbellegi = new Map();
+const kuralOkumalari = new Map(); // sunucu kimliği → süren okuma (aynı anda gelen istekler paylaşır)
+const entegrasyonOnbelleginiSil = (guildId) => (guildId ? entegrasyonOnbellegi.delete(guildId) : entegrasyonOnbellegi.clear());
+
+// Sunucunun komut kurallarını (ve komut kimliklerini) okur; bot jetonuyla okunabilir. Sonuç kısa süre saklanır.
+async function entegrasyonIzinleriniYukle(client, guild) {
+  if (!client || !guild?.id) return;
+  await komutKimlikleri(client);
+  const eski = entegrasyonOnbellegi.get(guild.id);
+  if (eski && Date.now() - eski.zaman < (eski.kurallar ? ENTEGRASYON_SURESI : ENTEGRASYON_HATA_SURESI)) return;
+  let okuma = kuralOkumalari.get(guild.id);
+  if (!okuma) {
+    okuma = Promise.resolve()
+      .then(() => guild.commands.permissions.fetch())
+      .catch((hata) => {
+        console.error(`Komut izinleri okunamadı (${guild.id}):`, hataMetni(hata));
+        return null;
+      })
+      .then((kurallar) => {
+        entegrasyonOnbellegi.set(guild.id, { zaman: Date.now(), kurallar });
+      })
+      .finally(() => kuralOkumalari.delete(guild.id));
+    kuralOkumalari.set(guild.id, okuma);
+  }
+  await enFazlaBekle(okuma);
+}
+
+// Entegrasyonlar kuralları bu kişinin komutu bu kanalda kullanmasına izin veriyor mu? Son okunan kurallara
+// bakar (önce entegrasyonIzinleriniYukle çağrılmalı). Yönetici yetkisi olanlar kurallardan etkilenmez.
+// Kurallar ya da komutun kimliği okunamadıysa izin verilmez.
+// kim: { client, guild, uye, kanal, izinler } · uye: GuildMember · izinler: kişinin yetkileri
+function entegrasyonIzniVar({ client, guild, uye, kanal, izinler }, komutAdi) {
+  if (izinler?.has(PermissionFlagsBits.Administrator)) return true;
+  const kurallar = guild?.id ? entegrasyonOnbellegi.get(guild.id)?.kurallar : null;
+  const komutId = client?.komutKimlikleri?.get(komutAdi);
+  const kullaniciId = uye?.id ?? uye?.user?.id;
+  if (!kurallar || !komutId || !kullaniciId || !kanal?.id) return false;
+  const roller = uye.roles?.cache ? [...uye.roles.cache.keys()] : Array.isArray(uye.roles) ? uye.roles : [];
+  return entegrasyonKuraliIzinli(kurallar, {
+    komutId,
+    uygulamaId: client.application?.id ?? client.user?.id,
+    guildId: guild.id,
+    // Konularda üst kanalın kuralı geçerlidir
+    kanalId: (kanal?.isThread?.() ? kanal.parentId : kanal?.id) ?? null,
+    kullaniciId,
+    rolIdleri: roller,
+  });
+}
+
+// Kuralları okuyup denetler; okunamadıysa izin verilmez
+async function komutKullanabilir(kim, komutAdi) {
+  await entegrasyonIzinleriniYukle(kim.client, kim.guild);
+  return entegrasyonIzniVar(kim, komutAdi);
+}
+
 // hepsi: { [sunucuId]: [kayıtlar] }. Bu sunucunun sahibine ait bütün sunuculardaki kayıt sayısını
 // döndürür. Bot herkese açıkken, birkaç sunucusu olan tek kişi bütün sunucuların paylaştığı
 // kapasiteyi (ör. toplam haber kaynağı sayısı) tek başına dolduramasın diye kullanılır.
@@ -142,6 +303,71 @@ const duzAd = (ad) => baglantisiz(escapeMarkdown(String(ad)));
 // gönderilen isteğin gövdesi, yani kullanıcının yazdığı metin (ör. yasaklama sebebi) de bulunur.
 const hataMetni = (hata) => hata?.stack ?? String(hata);
 
+// Komut ya da işlem hata verdiğinde kullanıcıya gösterilen cevap
+const GENEL_HATA = '❌ Bir şeyler ters gitti. Botun bu kanalda gerekli izinleri olduğundan emin ol ve biraz sonra yeniden dene.';
+// duzenle: komut cevabı ertelediyse (deferReply) "düşünüyor…" mesajı asılı kalmasın diye o mesaj hata
+// metniyle değiştirilir. Düğme ve menülerde kullanılmaz: orada ertelenen cevap, düğmenin durduğu mesajdır.
+async function hataCevapla(interaction, { duzenle = false } = {}) {
+  if (duzenle && interaction.deferred && !interaction.replied) {
+    const duzenlendi = await interaction.editReply({ content: GENEL_HATA }).then(() => true, () => false);
+    if (duzenlendi) return;
+  }
+  const cevap = { content: GENEL_HATA, flags: MessageFlags.Ephemeral };
+  if (interaction.replied || interaction.deferred) await interaction.followUp(cevap).catch(() => {});
+  else await interaction.reply(cevap).catch(() => {});
+}
+
+// --- Bot sunucuya eklenince gönderilen karşılama kartı (KD-01) ---
+// Davet bağlantısının istediği izinler (bkz. site.js); eksik olanlar kartta listelenir
+const GEREKEN_IZINLER = [
+  'ViewChannel', 'SendMessages', 'EmbedLinks', 'AttachFiles', 'AddReactions', 'ReadMessageHistory', 'ManageMessages',
+  'KickMembers', 'BanMembers', 'ModerateMembers', 'ManageRoles', 'ManageChannels', 'ViewAuditLog', 'MentionEveryone',
+  'CreatePublicThreads', 'CreatePrivateThreads', 'SendMessagesInThreads', 'Connect', 'Speak', 'Stream', 'MoveMembers',
+];
+const eksikIzinler = (guild) => {
+  const bende = guild.members.me?.permissions;
+  return GEREKEN_IZINLER.filter((ad) => !bende?.has(PermissionFlagsBits[ad])).map((ad) => YETKI_ADLARI[ad] ?? ad);
+};
+
+function karsilamaMetni(guild) {
+  const eksik = eksikIzinler(guild);
+  return [
+    '👋 **Voyager\'ı eklediğin için teşekkürler!**',
+    'Başlamak için `/yardim` yaz ve **🚀 Başlangıç**\'ı seç; kurulum adımları orada. Komut yazmana gerek yok: işlerini aynı panelin menülerinden yapabilirsin.',
+    '',
+    eksik.length
+      ? `⚠️ Şu izinlerim eksik, bazı özellikler çalışmayabilir: **${eksik.join(', ')}**. Sunucu Ayarları → Roller → Voyager bölümünden açabilirsin.`
+      : '✅ Gereken bütün izinlerim var.',
+  ].join('\n');
+}
+
+// Kartı sistem kanalına, yazamıyorsa yazabildiği ilk metin kanalına gönderir. Hiçbir durumda hata fırlatmaz.
+// Discord, bağlantı kopup yeniden kurulunca eski sunucular için de "eklendi" olayı gönderebilir; bu yüzden
+// yalnızca bot sunucuya az önce katıldıysa gönderilir.
+const YENI_KATILIM = 5 * 60_000;
+async function karsilamaGonder(guild) {
+  try {
+    if (Date.now() - (guild.joinedTimestamp ?? 0) > YENI_KATILIM) return null;
+    const yazilabilir = (k) => Boolean(k) && yazabilirMi(k);
+    const kanal = yazilabilir(guild.systemChannel)
+      ? guild.systemChannel
+      : [...guild.channels.cache.values()]
+          .filter((k) => k.type === ChannelType.GuildText)
+          .sort((a, b) => (a.rawPosition ?? 0) - (b.rawPosition ?? 0))
+          .find(yazilabilir);
+    if (!kanal) return null;
+    const metin = karsilamaMetni(guild);
+    // Bağlantı Yerleştir izni yoksa kart görünmez; o durumda düz yazı gönderilir
+    const kartli = kanal.permissionsFor(guild.members.me)?.has(PermissionFlagsBits.EmbedLinks);
+    const icerik = kartli ? { embeds: [new EmbedBuilder().setColor(0x5865f2).setDescription(metin)] } : { content: metin };
+    await kanal.send({ ...icerik, allowedMentions: { parse: [] } });
+    return kanal;
+  } catch (hata) {
+    console.error(`Karşılama kartı gönderilemedi (${guild?.id}):`, hataMetni(hata));
+    return null;
+  }
+}
+
 // Bir işlemin sunucu ya da kişi başına ne sıklıkla yapılabileceğini izler (bellekte tutulur,
 // bot yeniden başlayınca sıfırlanır). bekle(anahtar): beklenecek milisaniye, serbestse 0.
 function beklemeSayaci(aralik) {
@@ -168,6 +394,9 @@ function sureMetni(dakika) {
 }
 
 module.exports = {
-  mudahaleEngeli, logGonder, yazabilirMi, rolVermeEngeli, otoRolEngeli, otoRolVer, yonetimRolu, komutYetkisiVar, etiketEngeli,
+  mudahaleEngeli, logGonder, yazabilirMi, kullaniciYazabilirMi, rolVermeEngeli, otoRolEngeli, otoRolVer, yonetimRolu, komutYetkisiVar, etiketEngeli,
   baglantisiz, duzAd, hataMetni, beklemeSayaci, neZaman, sureMetni, sahibinToplami,
+  YETKI_ADLARI, yetkiAdlari, yetkiEksikMetni, GENEL_HATA, hataCevapla,
+  komutKimlikleri, entegrasyonKuraliIzinli, entegrasyonIzinleriniYukle, entegrasyonIzniVar, entegrasyonOnbelleginiSil, komutKullanabilir,
+  eksikIzinler, karsilamaMetni, karsilamaGonder,
 };

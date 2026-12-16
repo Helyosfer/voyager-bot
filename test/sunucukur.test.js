@@ -116,7 +116,7 @@ function kurulumSunucusu(id, { intents = [GatewayIntentBits.MessageContent], den
       everyone: { id },
       cache: roller,
       create: async (o) => {
-        const rol = { id: yeniId(), name: o.name, mentionable: o.mentionable, hoist: o.hoist, permissions: o.permissions, position: roller.size, toString: () => `<@&${rol.id}>` };
+        const rol = { id: yeniId(), name: o.name, mentionable: o.mentionable, hoist: o.hoist, permissions: new PermissionsBitField(o.permissions ?? []), position: roller.size, toString: () => `<@&${rol.id}>` };
         rol.delete = silici(roller, rol);
         roller.set(rol.id, rol);
         return rol;
@@ -203,8 +203,12 @@ test('kurulum: tanıtım mesajları şablona uyar; hoş geldin yalnızca var ola
   await topluluk.kur(oyun, topluluk.planla(oyun, 'oyun'), 'y#0');
   const metin = kanalBul(oyun, '👋・hoş-geldin').gonderilen[0].embeds[0].data.description;
   assert.match(metin, /\*\*1\.\*\* <#.+> kanalını oku\.\n\*\*2\.\*\* <#.+> kanalındaki düğmeye basarak üye ol\./);
-  // Rol seçimi menüsü şablonun ilgi ve bildirim rollerini sunar
-  const menu = kanalBul(oyun, '🎭・rol-seçimi').gonderilen[0].components[0].toJSON().components[0];
+  // Rol kanalındaki düğme kişiye özel menüyü açar; menü şablonun ilgi ve bildirim rollerini sunar
+  const dugme = kanalBul(oyun, '🎭・rol-seçimi').gonderilen[0].components[0].toJSON().components[0];
+  assert.equal(dugme.custom_id, 'tp:rollerim');
+  const ac = { ...rolSecimi(oyun, [], [depo.ayarlariGetir(oyun.id).topluluk.roller.uye]), customId: 'tp:rollerim' };
+  await topluluk.etkilesim(ac);
+  const menu = ac.cevaplar[0].components[0].toJSON().components[0];
   assert.deepEqual(menu.options.map((o) => o.value), topluluk.ilgiRolleri(SABLONLAR.oyun).map((r) => r.k));
   assert.ok(menu.options.some((o) => o.value === 'oyunHaber'), 'oyun haberleri bildirim rolü seçilebilir');
   assert.equal(menu.max_values, menu.options.length);
@@ -223,9 +227,10 @@ function rolSecimi(guild, values, uyeRolleri = []) {
     customId: 'tp:rol',
     guildId: guild.id,
     guild,
+    user: { id: `uye-${Math.random()}` },
     values,
     inCachedGuild: () => true,
-    member: { roles: { cache: { has: (id) => roller.has(id) }, add: async (id) => roller.add(id), remove: async (id) => roller.delete(id) } },
+    member: { roles: { cache: { has: (id) => roller.has(id) }, add: async (idler) => [idler].flat().forEach((id) => roller.add(id)), remove: async (id) => roller.delete(id) } },
     reply: async (m) => cevaplar.push(m),
   };
 }
@@ -238,10 +243,10 @@ test('rol seçimi: onaysız şablonda herkes seçer; onaylı şablonda önce üy
   await topluluk.etkilesim(e);
   assert.deepEqual([...e.roller].sort(), [t.roller.yayinBildirim, t.roller.muzik].sort());
   assert.match(e.cevaplar[0].content, /Yayın Bildirimi/);
-  // Seçmediği rol bırakılır
+  // Ortak (eski) menü yalnızca ekler: seçmediği rol bırakılmaz (KD-03; kişiye özel menünün testleri denetim-topluluk.test.js'te)
   const birak = rolSecimi(yayinci, ['muzik'], [t.roller.yayinBildirim, t.roller.muzik]);
   await topluluk.etkilesim(birak);
-  assert.deepEqual([...birak.roller], [t.roller.muzik]);
+  assert.deepEqual([...birak.roller].sort(), [t.roller.yayinBildirim, t.roller.muzik].sort());
 
   const oyun = kurulumSunucusu('secim-oyun');
   await topluluk.kur(oyun, topluluk.planla(oyun, 'oyun'), 'y#0');

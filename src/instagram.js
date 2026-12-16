@@ -125,7 +125,7 @@ const enYeni = (gonderiler) => gonderiler.reduce((en, g) => Math.max(en, g.zaman
 // Başarılıysa { hesap }, değilse { hata } döndürür.
 async function ekle(sunucuId, girdi) {
   if (!hazir()) return { hata: 'Instagram bağlantısı henüz kurulmamış. Botun .env dosyasında şunlar dolu olmalı: META_APP_ID, META_APP_SECRET ve INSTAGRAM_TOKEN.' };
-  if (!izinli(sunucuId)) return { hata: 'Instagram bildirimleri bu sunucuda açık değil. Botun sahibi sunucuyu izin listesine eklemeli.' };
+  if (!izinli(sunucuId)) return { hata: 'Instagram bildirimleri bu sunucuda kullanılamıyor.' };
   const kullaniciAdi = adAyikla(girdi).toLowerCase();
   if (!/^[a-z0-9._]{1,30}$/.test(kullaniciAdi)) return { hata: 'Geçerli bir Instagram kullanıcı adı ya da profil adresi yaz.' };
 

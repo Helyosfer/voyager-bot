@@ -19,13 +19,20 @@ const DURUMLAR = [
   { name: 'Kapalı', value: 'kapali' },
 ];
 
-// /koruma filtre tur seçimleri
+// /koruma filtre tur seçimleri. Görsel denetimi yapay zekâ ister; botta kurulu değilse seçenek hiç gösterilmez.
 const TURLER = [
   { name: 'Spam (kısa sürede çok kanala yazma, tekrar)', value: 'spam' },
   { name: 'Küfür', value: 'kufur' },
   { name: 'Dolandırıcılık görseli (yapay zekâ)', value: 'gorsel' },
   { name: 'Zararlı ve sahte bağlantı', value: 'baglanti' },
-];
+].filter((t) => t.value !== 'gorsel' || yapayzeka.hazir());
+
+// Sunucu yöneticisinin düzeltemeyeceği eksikler (botun kurulumu) için: ayrıntı vermeden söylenir
+const KULLANILAMIYOR = '❌ Bu özellik bu botta şu an kullanılamıyor.';
+// Susturma içeren kural koyan kişi, o susturmayı kendi eliyle de yapabiliyor olmalı (/uyari kural'daki gibi).
+// Yoksa yalnızca Sunucuyu Yönet yetkisi olan biri, sık kullanılan bir kelimeyi yasaklayıp herkesi susturtabilir.
+const SUSTURMA_YETKISI = '❌ Susturma içeren bir koruma kuralı koymak için **Üyelere Zaman Aşımı Uygula** yetkin olmalı.';
+const susturabilir = (interaction) => Boolean(interaction.memberPermissions?.has(PermissionFlagsBits.ModerateMembers));
 
 module.exports = {
   data: new SlashCommandBuilder()
@@ -47,8 +54,8 @@ module.exports = {
         .addStringOption((o) =>
           o
             .setName('kapsam')
-            .setDescription('Yalnızca görsel: hangi resimler denetlensin? (varsayılan: yalnızca riskli olanlar)')
-            .addChoices({ name: 'Yalnızca riskli olanlar', value: 'riskli' }, { name: 'Bütün resimler', value: 'hepsi' }),
+            .setDescription('Yalnızca görsel: hangi görseller denetlensin? (varsayılan: yalnızca riskli olanlar)')
+            .addChoices({ name: 'Yalnızca riskli olanlar', value: 'riskli' }, { name: 'Bütün görseller', value: 'hepsi' }),
         )
         .addBooleanOption((o) => o.setName('kisaltici').setDescription('Yalnızca bağlantı: bit.ly gibi kısaltılmış bağlantılar da silinsin mi? (varsayılan: hayır)')),
     )
@@ -97,6 +104,12 @@ module.exports = {
       if (secilen.every((d) => d === null)) return interaction.reply({ embeds: [ayarKarti(sunucuId)], flags: MessageFlags.Ephemeral });
       if (interaction.options.getString('kapsam') && tur !== 'gorsel') return cevapla('❌ `kapsam` yalnızca görsel denetiminde geçerli.');
       if (interaction.options.getBoolean('kisaltici') !== null && tur !== 'baglanti') return cevapla('❌ `kisaltici` yalnızca bağlantı denetiminde geçerli.');
+      // Sıfırdan büyük bir susturma süresi koymak ya da susturmalı bir filtreyi açmak susturma yetkisi ister
+      const yeniDakika = interaction.options.getInteger('susturma-dakika');
+      const sonDakika = yeniDakika ?? koruma.ayarCoz(ayarlariGetir(sunucuId))[`${tur}Dakika`];
+      if ((yeniDakika > 0 || (durumSecimi === 'acik' && sonDakika > 0)) && !susturabilir(interaction)) {
+        return cevapla(`${SUSTURMA_YETKISI} Susturmasız kullanmak için \`susturma-dakika:0\` seç.`);
+      }
     }
     // Kapalı filtrenin yalnızca ayarı değiştiyse "kapatıldı" denmez
     const kapali = (ad) => (durumSecimi ? `✅ ${ad} kapatıldı.` : `✅ Ayar kaydedildi. ${ad} şu an kapalı; açmak için \`durum:Açık\` ekle.`);
@@ -113,7 +126,7 @@ module.exports = {
       ].filter(Boolean);
       return cevapla(
         [
-          `✅ Spam koruması açık. ${koruma.PENCERE / 1000} saniyede ${koruma.KANAL_ESIGI} farklı kanala yazan ya da aynı içeriği tekrarlayan üyenin mesajları silinir${ayar.spamDakika ? ` ve üye ${ayar.spamDakika} dakika susturulur` : ''}.`,
+          `✅ Spam koruması açık. ${koruma.PENCERE / 1000} saniyede ${koruma.KANAL_ESIGI} farklı kanala yazan ya da aynı içeriği tekrarlayan üyenin mesajları silinir${ayar.spamDakika ? ` ve üye ${sureMetni(ayar.spamDakika)} susturulur` : ''}.`,
           'Mesajları Yönet yetkisi olanlar muaftır.',
           eksik.length ? `⚠️ Bunun çalışması için bana şu izinleri ver: ${eksik.join(', ')}.` : null,
           ayarlariGetir(sunucuId).logKanali ? null : 'ℹ️ Olanları görmek için `/ayarla gunluk kanal:` ile bir günlük kanalı seç.',
@@ -126,7 +139,7 @@ module.exports = {
     if (tur === 'kufur') {
       const dakika = interaction.options.getInteger('susturma-dakika');
       if (acik && !koruma.icerikOkunabilir(interaction.client)) {
-        return cevapla('❌ Küfür filtresi mesajların metnini okuyabilmeli, ama botta "Message Content Intent" açık değil. Botun sahibi bunu açmalı (README: Sunucu günlüğü bölümü).');
+        return cevapla(KULLANILAMIYOR);
       }
       ayarKaydet(sunucuId, 'korumaKufur', acik);
       if (dakika !== null) ayarKaydet(sunucuId, 'korumaKufurDakika', dakika);
@@ -134,7 +147,7 @@ module.exports = {
       const ayar = koruma.ayarCoz(ayarlariGetir(sunucuId));
       return cevapla(
         [
-          `✅ Küfür filtresi açık. Ağır küfür içeren mesajlar silinir${ayar.kufurDakika ? ` ve yazan ${ayar.kufurDakika} dakika susturulur` : ''}.`,
+          `✅ Küfür filtresi açık. Ağır küfür içeren mesajlar silinir${ayar.kufurDakika ? ` ve yazan ${sureMetni(ayar.kufurDakika)} susturulur` : ''}.`,
           'Yalnızca ağır küfürler yakalanır; "amk", "aq" gibi kısaltmalar listede yok. Eklemek istersen `/koruma kelime` kullan.',
           'Mesajları Yönet yetkisi olanlar muaftır.',
           ben.permissions.has(PermissionFlagsBits.ManageMessages) ? null : '⚠️ Bunun çalışması için bana Mesajları Yönet iznini ver.',
@@ -147,10 +160,7 @@ module.exports = {
     if (tur === 'gorsel') {
       const kapsam = interaction.options.getString('kapsam');
       const dakika = interaction.options.getInteger('susturma-dakika');
-      if (acik && !yapayzeka.hazir()) return cevapla('❌ Görsel denetimi yapay zekâ ister, ama bu botta yapay zekâ kurulu değil (botun sahibi .env içinde GEMINI_API_KEY ve GEMINI_MODEL girmeli).');
-      if (acik && !koruma.icerikOkunabilir(interaction.client)) {
-        return cevapla('❌ Görsel denetimi mesajlardaki resimleri görebilmeli, ama botta "Message Content Intent" açık değil. Botun sahibi bunu açmalı.');
-      }
+      if (acik && (!yapayzeka.hazir() || !koruma.icerikOkunabilir(interaction.client))) return cevapla(KULLANILAMIYOR);
       ayarKaydet(sunucuId, 'korumaGorsel', acik);
       if (kapsam) ayarKaydet(sunucuId, 'korumaGorselKapsam', kapsam);
       if (dakika !== null) ayarKaydet(sunucuId, 'korumaGorselDakika', dakika);
@@ -162,11 +172,11 @@ module.exports = {
       ].filter(Boolean);
       return cevapla(
         [
-          `✅ Görsel denetimi açık. Dolandırıcılık resmi yakalanınca mesaj silinir${ayar.gorselDakika ? `, atan ${ayar.gorselDakika} dakika susturulur` : ''} ve günlüğe kanıtıyla yazılır. Aynı resim yeniden atılırsa beklemeden silinir.`,
+          `✅ Görsel denetimi açık. Dolandırıcılık görseli yakalanınca mesaj silinir${ayar.gorselDakika ? `, atan ${sureMetni(ayar.gorselDakika)} susturulur` : ''} ve günlüğe kanıtıyla yazılır. Aynı görsel yeniden atılırsa beklemeden silinir.`,
           ayar.gorselKapsam === 'hepsi'
-            ? 'Kapsam: **bütün resimler**.'
-            : 'Kapsam: **yalnızca riskli resimler** (yeni üyeler, bağlantılı ya da toplu etiketli mesajlar, tek mesajda birden fazla resim, aynı resmi birden fazla kanala atma).',
-          'ℹ️ Denetlenen resimler Google\'ın yapay zekâsına gönderilir. Yapay zekâ yanılabilir; yanlış alarmda susturmayı elle kaldırabilirsin. Karar 30-60 saniye sürebilir.',
+            ? 'Kapsam: **bütün görseller**.'
+            : 'Kapsam: **yalnızca riskli görseller** (yeni üyeler, bağlantılı ya da toplu etiketli mesajlar, tek mesajda birden fazla görsel, aynı görseli birden fazla kanala atma).',
+          'ℹ️ Denetlenen görseller Google\'ın yapay zekâsına gönderilir. Yapay zekâ yanılabilir; yanlış alarmda susturmayı elle kaldırabilirsin. Karar 30-60 saniye sürebilir.',
           'Mesajları Yönet yetkisi olanlar muaftır.',
           eksik.length ? `⚠️ Bunun çalışması için bana şu izinleri ver: ${eksik.join(', ')}.` : null,
           ayarlariGetir(sunucuId).logKanali ? null : 'ℹ️ Yakalananları görmek için `/ayarla gunluk kanal:` ile bir günlük kanalı seç.',
@@ -180,7 +190,7 @@ module.exports = {
       const kisaltici = interaction.options.getBoolean('kisaltici');
       const dakika = interaction.options.getInteger('susturma-dakika');
       if (acik && !koruma.icerikOkunabilir(interaction.client)) {
-        return cevapla('❌ Bağlantı denetimi mesajların metnini okuyabilmeli, ama botta "Message Content Intent" açık değil. Botun sahibi bunu açmalı.');
+        return cevapla(KULLANILAMIYOR);
       }
       ayarKaydet(sunucuId, 'korumaBaglanti', acik);
       if (kisaltici !== null) ayarKaydet(sunucuId, 'korumaKisaltici', kisaltici);
@@ -213,6 +223,8 @@ module.exports = {
       // Bir alan iki listede birden durmaz
       const engel = ayar.alanEngel.filter((a) => a !== alan);
       const izin = ayar.alanIzin.filter((a) => a !== alan);
+      // Engellenen alanı yazan herkes susturulacaksa bu da susturma içeren bir kuraldır
+      if (islem === 'engel' && ayar.baglanti && ayar.baglantiDakika > 0 && !susturabilir(interaction)) return cevapla(SUSTURMA_YETKISI);
       if (islem === 'engel') engel.push(alan);
       if (islem === 'izin') izin.push(alan);
       if (engel.length > ALAN_SINIRI || izin.length > ALAN_SINIRI) return cevapla(`❌ Her listede en fazla ${ALAN_SINIRI} alan olabilir.`);
@@ -236,6 +248,9 @@ module.exports = {
       const mevcut = koruma.ayarCoz(ayarlariGetir(sunucuId)).kelimeler;
 
       if (interaction.options.getString('islem') !== 'cikar') {
+        // Eklenen kelimeyi yazan herkes susturulacaksa bu da susturma içeren bir kuraldır
+        const ayar = koruma.ayarCoz(ayarlariGetir(sunucuId));
+        if (ayar.kufur && ayar.kufurDakika > 0 && !susturabilir(interaction)) return cevapla(SUSTURMA_YETKISI);
         if (mevcut.includes(kelime)) return cevapla(`❌ ||${kelime}|| zaten listede.`);
         if (mevcut.length >= KELIME_SINIRI) return cevapla(`❌ En fazla ${KELIME_SINIRI} özel kelime eklenebilir.`);
         ayarKaydet(sunucuId, 'korumaKelimeler', [...mevcut, kelime]);
@@ -254,7 +269,7 @@ module.exports = {
 // Bütün koruma ayarları
 function ayarKarti(sunucuId) {
   const ayar = koruma.ayarCoz(ayarlariGetir(sunucuId));
-  const durum = (acik, dakika) => (acik ? `🟢 Açık\n${dakika ? `${dakika} dakika susturma` : 'Yalnızca silme'}` : '⚫ Kapalı');
+  const durum = (acik, dakika) => (acik ? `🟢 Açık\n${dakika ? `${sureMetni(dakika)} susturma` : 'Yalnızca silme'}` : '⚫ Kapalı');
   return new EmbedBuilder()
     .setTitle('🛡️ Otomatik koruma')
     .setColor(0x5865f2)
@@ -263,7 +278,7 @@ function ayarKarti(sunucuId) {
       { name: 'Küfür filtresi', value: durum(ayar.kufur, ayar.kufurDakika), inline: true },
       {
         name: 'Görsel denetimi',
-        value: ayar.gorsel ? `${durum(true, ayar.gorselDakika)}\n${ayar.gorselKapsam === 'hepsi' ? 'Bütün resimler' : 'Riskli resimler'}` : '⚫ Kapalı',
+        value: ayar.gorsel ? `${durum(true, ayar.gorselDakika)}\n${ayar.gorselKapsam === 'hepsi' ? 'Bütün görseller' : 'Riskli görseller'}` : '⚫ Kapalı',
         inline: true,
       },
       {
@@ -286,5 +301,5 @@ function ayarKarti(sunucuId) {
         value: ayar.kelimeler.length ? `||${ayar.kelimeler.join(', ').slice(0, 1000)}||` : 'Yok',
       },
     )
-    .setFooter({ text: 'Mesajları Yönet yetkisi olanlar ve botlar muaftır.' });
+    .setFooter({ text: 'Mesajları Yönet yetkisi olanlar ve botlar muaftır · Kapatmak için: durum:Kapalı · Listeden çıkarmak için: islem:Çıkar' });
 }

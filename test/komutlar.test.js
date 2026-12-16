@@ -105,6 +105,8 @@ function sahteUye(id, { konum = 1, yonetilebilir = true, susturulabilir = true }
     user: { id, tag: `${id}#0`, toString: () => `<@${id}>` },
     roles: { highest: sira(konum) },
     manageable: yonetilebilir,
+    bannable: yonetilebilir,
+    kickable: yonetilebilir,
     moderatable: susturulabilir,
     islemler,
     kick: async (sebep) => islemler.push(['at', sebep]),
@@ -113,8 +115,11 @@ function sahteUye(id, { konum = 1, yonetilebilir = true, susturulabilir = true }
 }
 
 // Komut etkileşimi sahtesi. Gönderilen cevaplar cevaplar[]'a, sunucu işlemleri islemler[]'e,
-// günlük kanalına gidenler gunluk[]'e düşer.
-function etkilesim({ sunucu = 'g', secenekler = {}, kim = 'mod', konum = 5, uyeler = {}, yasaklilar = [], uyeHatasi = null, silinecek = 0 }) {
+// günlük kanalına gidenler gunluk[]'e düşer. botIzinleri: botun sunucudaki (ve komutun yazıldığı kanaldaki) izinleri.
+// yasakHatasi: yasak listesi okunurken Discord'un verdiği hata (verilmezse yasaklı olmayan için "Unknown Ban").
+const MODERASYON_IZINLERI = [P.ViewChannel, P.ReadMessageHistory, P.ManageMessages, P.BanMembers, P.KickMembers, P.ModerateMembers];
+const bilinmeyenYasak = () => new DiscordAPIError({ code: 10026, message: 'Unknown Ban' }, 10026, 404, 'GET', '/guilds/g/bans/x', {});
+function etkilesim({ sunucu = 'g', secenekler = {}, kim = 'mod', konum = 5, uyeler = {}, yasaklilar = [], uyeHatasi = null, silinecek = 0, botIzinleri = MODERASYON_IZINLERI, yasakHatasi = null }) {
   const cevaplar = [];
   const islemler = [];
   const gunluk = [];
@@ -122,12 +127,16 @@ function etkilesim({ sunucu = 'g', secenekler = {}, kim = 'mod', konum = 5, uyel
   const kanal = {
     id: 'kanal',
     toString: () => '<#kanal>',
-    bulkDelete: async (adet, eskileriAtla) => (islemler.push(['temizle', adet, eskileriAtla]), { size: Math.min(adet, silinecek) }),
+    permissionsFor: () => new PermissionsBitField(botIzinleri),
+    // Kanalda istenen kadar mesaj var; yalnızca `silinecek` kadarı 14 günden yeni
+    messages: { fetch: async ({ limit }) => ({ size: limit }) },
+    bulkDelete: async (mesajlar, eskileriAtla) => (islemler.push(['temizle', mesajlar.size, eskileriAtla]), { size: Math.min(mesajlar.size, silinecek) }),
   };
   const guild = {
     id: sunucu,
     ownerId: 'sahip',
     members: {
+      me: { id: 'bot', permissions: new PermissionsBitField(botIzinleri) },
       fetch: async (id) => {
         if (uyeHatasi) throw uyeHatasi;
         return uyeler[id] ?? Promise.reject(bilinmeyenUye());
@@ -135,7 +144,7 @@ function etkilesim({ sunucu = 'g', secenekler = {}, kim = 'mod', konum = 5, uyel
       ban: async (id, secenek) => islemler.push(['yasakla', id, secenek.reason]),
       unban: async (id, sebep) => islemler.push(['yasak-kaldir', id, sebep]),
     },
-    bans: { fetch: async (id) => (yasaklilar.includes(id) ? { user: { id } } : Promise.reject(new Error('Unknown Ban'))) },
+    bans: { fetch: async (id) => (yasaklilar.includes(id) ? { user: { id } } : Promise.reject(yasakHatasi ?? bilinmeyenYasak())) },
     channels: { fetch: async (id) => (id === 'gunluk' ? gunlukKanali : null) },
   };
   return {
@@ -155,7 +164,7 @@ function etkilesim({ sunucu = 'g', secenekler = {}, kim = 'mod', konum = 5, uyel
       getInteger: (ad) => secenekler[ad] ?? null,
     },
     reply: async (m) => cevaplar.push(typeof m === 'string' ? { content: m } : m),
-    deferReply: async () => {},
+    deferReply: async (m) => cevaplar.push({ ertelendi: true, ...m }),
     editReply: async (m) => cevaplar.push(typeof m === 'string' ? { content: m } : m),
   };
 }
@@ -266,7 +275,7 @@ test('/temizle: 14 günden eski mesajlar atlanır, silinen sayı söylenir, gün
   } finally {
     mock.timers.reset();
   }
-  assert.deepEqual(e.gunluk[0].embeds[0].data.fields.map((a) => a.value), ['<@mod>', '<#kanal>', '12 mesaj']);
+  assert.deepEqual(e.gunluk[0].embeds[0].data.fields.map((a) => a.value), ['<@mod>', '<#kanal>', '12 mesaj (38 eski mesaj atlandı)']);
 });
 
 // --- Hatırlatıcılar ---
@@ -274,9 +283,18 @@ const hatirlatici = src('hatirlatici');
 const bekleyenler = () => depo.oku('hatirlaticilar', []);
 const turBekle = () => new Promise((coz) => setImmediate(coz));
 
-// Sahte istemci: kanaldaki üye izinleri ve gönderilen mesajlar
-function hatirlaticiIstemcisi({ yazabilir = true, susturulmus = false, gonderimHatasi = null } = {}) {
+// Sahte istemci: kanaldaki üye izinleri, kanala gönderilen mesajlar (gonderilen) ve özel mesajlar (ozel)
+function hatirlaticiIstemcisi({ yazabilir = true, susturulmus = false, gonderimHatasi = null, ozelHatasi = null } = {}) {
   const gonderilen = [];
+  const ozel = [];
+  const kisi = (id) => ({
+    id,
+    send: async (m) => {
+      const hata = ozelHatasi?.();
+      if (hata) throw hata;
+      ozel.push({ kime: id, ...m });
+    },
+  });
   const kanal = {
     isTextBased: () => true,
     isThread: () => false,
@@ -288,7 +306,7 @@ function hatirlaticiIstemcisi({ yazabilir = true, susturulmus = false, gonderimH
       gonderilen.push(m);
     },
   };
-  return { gonderilen, client: { channels: { fetch: async () => kanal } } };
+  return { gonderilen, ozel, client: { channels: { fetch: async () => kanal }, users: { fetch: async (id) => kisi(id) } } };
 }
 
 async function hatirlat(istemci, { kisi = 'k', mesaj = 'çay demle', dakika = 5 } = {}) {
@@ -297,7 +315,7 @@ async function hatirlat(istemci, { kisi = 'k', mesaj = 'çay demle', dakika = 5 
     client: istemci.client,
     user: { id: kisi },
     channelId: 'kanal',
-    options: { getInteger: () => dakika, getString: () => mesaj },
+    options: { getSubcommand: () => 'kur', getString: (ad) => (ad === 'sure' ? String(dakika) : mesaj) },
     cevaplar: [],
     reply: async (m) => e.cevaplar.push(m),
   };
@@ -338,7 +356,7 @@ test('/hatirlat: süre dolunca yalnızca kuran kişi etiketlenir, kayıt silinir
   }
 });
 
-test('/hatirlat: kuran kişi artık kanala yazamıyorsa ya da susturulmuşsa mesaj gönderilmez', async () => {
+test('/hatirlat: kuran kişi artık kanala yazamıyorsa ya da susturulmuşsa kanala gönderilmez, özel mesajla gelir', async () => {
   mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1_000_000 });
   try {
     for (const durum of [{ yazabilir: false }, { susturulmus: true }]) {
@@ -347,14 +365,17 @@ test('/hatirlat: kuran kişi artık kanala yazamıyorsa ya da susturulmuşsa mes
       mock.timers.tick(5 * 60_000);
       for (let i = 0; i < 5; i++) await turBekle();
       assert.equal(istemci.gonderilen.length, 0, JSON.stringify(durum));
+      assert.equal(istemci.ozel.length, 1, JSON.stringify(durum));
+      assert.match(istemci.ozel[0].content, /^⏰ Hatırlatma: çay demle\n.*<#kanal>/);
+      assert.deepEqual(istemci.ozel[0].allowedMentions, { parse: [] });
     }
-    assert.equal(bekleyenler().length, 0, 'gönderilmeyen hatırlatıcı da silinir');
+    assert.equal(bekleyenler().length, 0, 'özelden gönderilen hatırlatıcı da silinir');
   } finally {
     mock.timers.reset();
   }
 });
 
-test('/hatirlat: geçici hata dakikada bir yeniden denenir; Discord reddederse denenmez', async () => {
+test('/hatirlat: geçici hata dakikada bir yeniden denenir; Discord kanalı da özel mesajı da reddederse denenmez', async () => {
   const asilHata = console.error;
   const hatalar = [];
   console.error = (...a) => hatalar.push(a.join(' '));
@@ -377,6 +398,7 @@ test('/hatirlat: geçici hata dakikada bir yeniden denenir; Discord reddederse d
 
     const reddedilen = hatirlaticiIstemcisi({
       gonderimHatasi: () => new DiscordAPIError({ code: 50013, message: 'Missing Permissions' }, 50013, 403, 'POST', '/channels/kanal/messages', {}),
+      ozelHatasi: () => new DiscordAPIError({ code: 50007, message: 'Cannot send messages to this user' }, 50007, 403, 'POST', '/channels/ozel/messages', {}),
     });
     await hatirlat(reddedilen, { kisi: 'red' });
     mock.timers.tick(5 * 60_000);
@@ -694,7 +716,7 @@ test('/yardim alt komut sayfaları: komut seçince üçüncü menü çıkar; /ya
   await secimYap(e, 'yardim-bolum', 'bildirim');
   const oyun = await secimYap(e, 'yardim-komut', 'oyun');
   assert.equal(menuler(oyun).length, 3);
-  assert.deepEqual(menuler(oyun)[2].options.map((o) => o.value), ['ayar', 'simdi']);
+  assert.deepEqual(menuler(oyun)[2].options.map((o) => o.value), ['ayar', 'bedava', 'indirim', 'simdi']);
   const ayar = await secimYap(e, 'yardim-alt', 'ayar');
   assert.equal(baslik(ayar), '/oyun ayar');
   assert.equal(menuler(ayar)[2].options.find((o) => o.default).value, 'ayar');

@@ -18,11 +18,20 @@ module.exports = {
     if (!uye) return interaction.reply({ content: '❌ Bu kullanıcı sunucuda değil.', flags: MessageFlags.Ephemeral });
     const engel = mudahaleEngeli(interaction, uye);
     if (engel) return interaction.reply({ content: `❌ ${engel}`, flags: MessageFlags.Ephemeral });
+    // Botun izni cevap ertelenmeden önce denetlenir: yoksa kanalda herkese açık bir "düşünüyor…" mesajı asılı kalır
+    if (!interaction.guild.members.me.permissions.has(PermissionFlagsBits.KickMembers)) {
+      return interaction.reply({
+        content: '❌ Atabilmem için bana **Üyeleri At** iznini ver (Sunucu Ayarları → Roller → Voyager).',
+        flags: MessageFlags.Ephemeral,
+      });
+    }
+    if (!uye.kickable) return interaction.reply({ content: '❌ Bu üyeyi atamıyorum.', flags: MessageFlags.Ephemeral });
 
     // Discord yanıtı 3 saniye içinde bekler; işlem uzun sürerse "Uygulama yanıt vermedi" hatası çıkmasın
     await interaction.deferReply();
     await uye.kick(`${interaction.user.tag}: ${sebep}`);
-    await interaction.editReply(`👢 **${hedef.tag}** sunucudan atıldı. Sebep: ${sebep}`);
+    // Sebebi moderatör yazar; içindeki etiketler kimseye bildirim göndermesin
+    await interaction.editReply({ content: `👢 **${hedef.tag}** sunucudan atıldı. Sebep: ${sebep}`, allowedMentions: { parse: [] } });
     await logGonder(interaction.guild, {
       baslik: 'Üye atıldı',
       renk: 0xfee75c,

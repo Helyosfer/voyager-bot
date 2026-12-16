@@ -307,6 +307,8 @@ test('çekiliş: başka sunucunun çekilişi komutla yönetilemez', async () => 
 
   const sahibi = etkilesim({ sunucu: 'c4', alt: 'iptal', secenekler: { mesaj: 'https://discord.com/channels/c4/k/100000000000000004' } });
   sahibi.client = client;
+  // İptal önce onay ister (KD-18): "Evet" düğmesine basılmış gibi
+  sahibi.editReply = async () => ({ awaitMessageComponent: async () => ({ customId: 'onay-evet', update: async () => {}, editReply: async () => {} }) });
   await cekilisKomutu.execute(sahibi);
   assert.equal(cekilis.bul('100000000000000004'), null);
 });
@@ -418,7 +420,7 @@ test('/ozetle: sunucu açmadan, içerik izni yokken ya da geçmişi okuyamayana 
     depo.ayarKaydet('o1', 'ozetAcik', true);
     const intentYok = ozetEtkilesimi({ sunucu: 'o1', icerik: false });
     await ozetleKomutu.execute(intentYok);
-    assert.match(intentYok.cevaplar[0].content, /Message Content/);
+    assert.match(intentYok.cevaplar[0].content, /kullanılamıyor/);
 
     const gecmisYok = ozetEtkilesimi({ sunucu: 'o1', uyeOkuyabilir: false });
     await ozetleKomutu.execute(gecmisYok);
@@ -672,6 +674,8 @@ function sohbetMesaji({ yazar = 'u', bot = false, icerik, onceki = null, sunucu 
     guild: { id: sunucu, members: { me: {} } },
     client: { user: { id: 'bot' } },
     author: { id: bot ? 'bot' : yazar, bot },
+    // Entegrasyonlar kuralları (VGR-53) denetim-panel testinde; burada yönetici olduğu için kurallar uygulanmaz
+    member: { id: bot ? 'bot' : yazar, permissions: izinli(P.Administrator) },
     system: false,
     content: icerik,
     reference: onceki ? { messageId: `m-${Math.random()}` } : null,
